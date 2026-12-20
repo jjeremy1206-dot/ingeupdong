@@ -1,0 +1,72 @@
+name: Update rankings
+
+# 하루 4번 자동 수집: UTC 00·06·12·18시 = KST 09·15·21·03시
+on:
+  schedule:
+    - cron: "0 0,6,12,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-rankings
+  cancel-in-progress: false
+
+jobs:
+  update-rankings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Fetch rankings
+        run: python3 collector/fetch_rankings.py --workers 6
+
+      - name: Validate rankings
+        run: python3 collector/validate_rankings.py
+
+      - name: Commit and push ranking data to main
+        id: commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- public/rankings.json app/src/main/assets/rankings.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No ranking changes to commit."
+            exit 0
+          fi
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git add public/rankings.json app/src/main/assets/rankings.json
+          git commit -m "chore: 랭킹 데이터 자동 갱신 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'))"
+          git push origin HEAD:main
+
+      - name: Deploy rankings.json and .nojekyll to gh-pages
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git fetch origin gh-pages
+          rm -rf /tmp/gh-pages-deploy
+          git worktree add /tmp/gh-pages-deploy origin/gh-pages
+          cp public/rankings.json /tmp/gh-pages-deploy/rankings.json
+          : > /tmp/gh-pages-deploy/.nojekyll
+          cd /tmp/gh-pages-deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rankings.json .nojekyll
+          if git diff --cached --quiet; then
+            echo "gh-pages already up to date."
+            exit 0
+          fi
+          git commit -m "deploy: rankings.json 자동 갱신 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'))"
+          git push origin HEAD:gh-pages
