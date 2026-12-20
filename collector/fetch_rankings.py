@@ -61,9 +61,15 @@ REGION_LABELS = {"domestic": "국내", "global": "국외"}
 # 랭킹 리스트 크기: 영상 유형별 상위 N 개를 합쳐 조회수 순으로 정렬
 TOP_PER_TYPE = 60
 
-# 직전 수집본 대비 증가량(delta)으로 시간당 속도를 계산하기 위한 최소 경과 시간(시간).
-# 두 수집본 간격이 이보다 짧으면 증가량이 흔들리기 쉬워 평균 속도로 폴백한다.
-DELTA_MIN_HOURS = 0.25
+# 기준 관측(anchor)과 현재 관측 사이의 최소 간격(시간).
+# 간격이 이보다 짧으면 새로 계산하지 않고 직전에 측정한 증가 속도를 재사용한다.
+DELTA_MIN_HOURS = 1.0
+
+# 기준 관측(anchorSeenAt)이 이 기간(일)보다 오래된 히스토리 항목은 삭제한다.
+HISTORY_MAX_AGE_DAYS = 35
+
+# 전체 후보 히스토리 파일 (기본 경로: collector/history.json)
+DEFAULT_HISTORY_PATH = Path(__file__).resolve().parent / "history.json"
 
 # ---------------------------------------------------------------------------
 # 파싱 유틸 (단위 테스트 대상)
@@ -478,72 +484,221 @@ def views_per_hour(views: int, published_at: dt.datetime, now: dt.datetime) -> f
     return round(int(views) / max(age_hours + 2.0, 2.0), 1)
 
 
-def load_previous_snapshot(path: Optional[Path]) -> Tuple[Optional[dt.datetime], Dict[str, int]]:
-    """직전 수집본(rankings.json)에서 updatedAt 과 모든 영상의 (videoId → views) 를 읽는다.
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
 
-    파일이 없거나 깨져 있으면 (None, {}) → 초기 실행으로 보고 전부 평균 속도로 계산한다.
+
+def _is_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _history_entry(
+    anchor_views: int,
+    anchor_seen_at: str,
+    last_delta_views_per_hour: Optional[float] = None,
+    last_delta_hours: Optional[float] = None,
+) -> Dict[str, Any]:
+    return {
+        "anchorViews": int(anchor_views),
+        "anchorSeenAt": anchor_seen_at,
+        "lastDeltaViewsPerHour": last_delta_views_per_hour,
+        "lastDeltaHours": last_delta_hours,
+    }
+
+
+def load_history(path: Optional[Path]) -> Dict[str, Dict[str, Any]]:
+    """전체 후보 히스토리(collector/history.json)를 읽는다.
+
+    형식: { "<videoId>": { "anchorViews": int, "anchorSeenAt": ISO-8601 UTC,
+                            "lastDeltaViewsPerHour": float|null, "lastDeltaHours": float|null } }
+    파일이 없거나 깨져 있으면 빈 히스토리로 시작한다.
     """
     if path is None:
-        return None, {}
+        return {}
     try:
-        doc = json.loads(Path(path).read_text(encoding="utf-8"))
-        prev_updated = parse_iso(doc["updatedAt"])
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:  # noqa: BLE001
-        return None, {}
-    prev_views: Dict[str, int] = {}
-    regions = doc.get("regions")
-    if isinstance(regions, dict):
-        for region in regions.values():
-            if not isinstance(region, dict):
-                continue
-            for period in (region.get("periods") or {}).values():
-                if not isinstance(period, dict):
-                    continue
-                for it in period.get("items") or []:
-                    if not isinstance(it, dict):
-                        continue
-                    vid = it.get("videoId")
-                    views = it.get("views")
-                    if (
-                        isinstance(vid, str)
-                        and vid
-                        and isinstance(views, int)
-                        and not isinstance(views, bool)
-                        and views >= 0
-                    ):
-                        prev_views[vid] = max(prev_views.get(vid, -1), views)
-    return prev_updated, prev_views
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    history: Dict[str, Dict[str, Any]] = {}
+    for vid, entry in raw.items():
+        if not isinstance(vid, str) or not vid or not isinstance(entry, dict):
+            continue
+        anchor_views = entry.get("anchorViews")
+        anchor_seen_at = entry.get("anchorSeenAt")
+        if not _is_int(anchor_views) or anchor_views < 0 or not isinstance(anchor_seen_at, str):
+            continue
+        try:
+            parse_iso(anchor_seen_at)
+        except Exception:  # noqa: BLE001
+            continue
+        last_vph = entry.get("lastDeltaViewsPerHour")
+        last_hours = entry.get("lastDeltaHours")
+        if last_vph is not None and not _is_number(last_vph):
+            last_vph = None
+        if last_hours is not None and not _is_number(last_hours):
+            last_hours = None
+        history[vid] = _history_entry(anchor_views, anchor_seen_at, last_vph, last_hours)
+    return history
+
+
+def save_history(path: Path, history: Dict[str, Dict[str, Any]]) -> None:
+    """히스토리를 videoId 로 정렬된 JSON으로 저장한다."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {vid: history[vid] for vid in sorted(history)}
+    path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def prune_history(
+    history: Dict[str, Dict[str, Any]],
+    now: dt.datetime,
+    max_age_days: float = HISTORY_MAX_AGE_DAYS,
+) -> int:
+    """기준 관측이 max_age_days(기본 35일)보다 오래된 항목을 삭제한다. 삭제한 개수를 반환."""
+    cutoff = now - dt.timedelta(days=max_age_days)
+    removed = 0
+    for vid in list(history.keys()):
+        entry = history.get(vid)
+        try:
+            seen_at = parse_iso(entry["anchorSeenAt"]) if isinstance(entry, dict) else None
+        except Exception:  # noqa: BLE001
+            seen_at = None
+        if seen_at is None or seen_at < cutoff:
+            history.pop(vid, None)
+            removed += 1
+    return removed
+
+
+def _avg_metrics(
+    item: Dict[str, Any], now: dt.datetime
+) -> Tuple[float, str, Optional[int], Optional[float], Optional[float]]:
+    pub = parse_iso(item["publishedAt"])
+    return views_per_hour(int(item["views"]), pub, now), "avg", None, None, None
+
+
+def _consistent_delta_views(delta_views_per_hour: float, delta_hours: float) -> int:
+    """저장된 lastDeltaViewsPerHour·lastDeltaHours 로 deltaViews 를 복원한다.
+
+    deltaViews / deltaHours 를 소수 첫째 자리로 반올림하면 deltaViewsPerHour 가 되도록 정수를 고른다.
+    """
+    base = int(round(float(delta_views_per_hour) * float(delta_hours)))
+    target = round(float(delta_views_per_hour), 1)
+    for candidate in (base, base + 1, base - 1, base + 2, base - 2):
+        if candidate >= 0 and round(candidate / float(delta_hours), 1) == target:
+            return candidate
+    return max(0, base)
 
 
 def rising_metrics(
     item: Dict[str, Any],
     now: dt.datetime,
-    prev_updated_at: Optional[dt.datetime] = None,
-    prev_views: Optional[Dict[str, int]] = None,
+    history: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> Tuple[float, str, Optional[int], Optional[float], Optional[float]]:
-    """영상의 급상승 지표를 계산한다.
+    """영상 하나의 급상승 지표를 계산한다(필요하면 history 기준점을 갱신).
 
     반환: (viewsPerHour, viewsPerHourSource, deltaViews, deltaHours, deltaViewsPerHour)
 
-    - 직전 스냅샷에 있고 경과 시간(deltaHours) >= DELTA_MIN_HOURS 이며 views >= prevViews 이면
-      실제 증가량 기반 속도: deltaViewsPerHour = round((views - prevViews) / deltaHours, 1), source = "delta"
-    - 스냅샷에 없는 신규 영상·초기 실행·너무 짧은 간격·조회수 감소(보정) 시에는
-      평균 속도 views / max(ageHours + 2.0, 2.0), source = "avg"
+    - 근사 조회수(viewsApprox=True): 증가량 계산에서 완전 제외. 평균 속도(avg)만 사용하고
+      history 기준점(anchor)을 절대 건드리지 않는다.
+    - 정확 조회수(viewsApprox=False)이고 기준점(anchor)이 있을 때:
+      · 경과 시간 >= 1시간: deltaViewsPerHour = (views - anchorViews) / 경과 시간.
+        증가 조회수가 음수면 delta 를 만들지 않고 avg 로 폴백한다(기준점 유지).
+        계산에 성공하면 기준점을 현재 관측으로 옮기고 lastDeltaViewsPerHour·lastDeltaHours 를 갱신한다.
+      · 경과 시간 < 1시간: 새로 계산하지 않고 직전 delta(lastDeltaViewsPerHour/lastDeltaHours,
+        lastDeltaHours >= 1.0)를 그대로 사용한다. 기준점은 옮기지 않는다.
+        직전 delta 가 없거나 lastDeltaHours < 1.0 이면 avg.
+    - 기준점이 없으면 현재 관측을 기준점으로 저장하고 이번에는 avg.
     """
-    views = int(item["views"])
+    is_approx = bool(item.get("viewsApprox", False))
+    if is_approx or history is None:
+        return _avg_metrics(item, now)
+
     vid = item.get("videoId")
-    if prev_updated_at is not None and prev_views and vid in prev_views:
-        prev = int(prev_views[vid])
-        delta_hours = (now - prev_updated_at).total_seconds() / 3600.0
-        if delta_hours >= DELTA_MIN_HOURS and views >= prev:
-            # 저장하는 deltaHours(소수 넷째 자리)와 deltaViewsPerHour 가 서로 정확히 맞도록
-            # 반올림한 deltaHours 로 속도를 계산한다.
-            delta_hours = round(delta_hours, 4)
-            delta_views = views - prev
+    views = int(item["views"])
+    if not isinstance(vid, str) or not vid:
+        return _avg_metrics(item, now)
+
+    entry = history.get(vid)
+    if not isinstance(entry, dict) or not _is_int(entry.get("anchorViews")):
+        history[vid] = _history_entry(views, to_iso_utc(now))
+        return _avg_metrics(item, now)
+
+    try:
+        anchor_seen = parse_iso(entry["anchorSeenAt"])
+    except Exception:  # noqa: BLE001
+        history[vid] = _history_entry(views, to_iso_utc(now))
+        return _avg_metrics(item, now)
+
+    anchor_views = int(entry["anchorViews"])
+    hours_between = (now - anchor_seen).total_seconds() / 3600.0
+
+    if hours_between >= DELTA_MIN_HOURS:
+        delta_views = views - anchor_views
+        if delta_views >= 0:
+            delta_hours = round(hours_between, 4)
             delta_vph = round(delta_views / delta_hours, 1)
+            history[vid] = _history_entry(views, to_iso_utc(now), delta_vph, delta_hours)
             return delta_vph, "delta", delta_views, delta_hours, delta_vph
-    pub = parse_iso(item["publishedAt"])
-    return views_per_hour(views, pub, now), "avg", None, None, None
+        # 조회수 보정 등으로 줄어든 경우: 증가량이 음수가 되지 않게 평균 속도로 폴백하고 기준점은 유지
+        return _avg_metrics(item, now)
+
+    # 간격이 1시간 미만: 직전에 측정한 증가 속도를 재사용한다. (기준점은 옮기지 않는다)
+    last_vph = entry.get("lastDeltaViewsPerHour")
+    last_hours = entry.get("lastDeltaHours")
+    if _is_number(last_vph) and _is_number(last_hours) and float(last_hours) >= DELTA_MIN_HOURS:
+        last_vph_f = float(last_vph)
+        last_hours_f = float(last_hours)
+        delta_views = _consistent_delta_views(last_vph_f, last_hours_f)
+        return last_vph_f, "delta", delta_views, last_hours_f, last_vph_f
+    return _avg_metrics(item, now)
+
+
+def apply_history(
+    region_results: Dict[str, List[Dict[str, Any]]],
+    now: dt.datetime,
+    history: Dict[str, Dict[str, Any]],
+    max_age_days: float = HISTORY_MAX_AGE_DAYS,
+) -> Dict[str, Tuple[float, str, Optional[int], Optional[float], Optional[float]]]:
+    """순위 120개로 자르기 전 전체 후보에 대해 history 기준점을 갱신하고 videoId별 지표를 돌려준다.
+
+    후보는 수집된 모든 채널 결과 중 가장 넓은 기간 창(월간 30일, 미래 2시간 허용) 안의 항목이다.
+    같은 videoId 가 여러 번 보이면 정확 조회수 관측을 우선하고, 같은 종류면 더 큰 조회수를 쓴다.
+    기준 관측이 35일 넘게 갱신되지 않은 히스토리 항목은 삭제한다.
+    """
+    window_start = now - dt.timedelta(hours=max(PERIOD_HOURS.values()))
+    future_limit = now + dt.timedelta(hours=2)
+    best: Dict[str, Dict[str, Any]] = {}
+    for results in region_results.values():
+        for result in results:
+            for it in result.get("items") or []:
+                vid = it.get("videoId")
+                if not isinstance(vid, str) or not vid:
+                    continue
+                try:
+                    pub = parse_iso(it["publishedAt"])
+                except Exception:  # noqa: BLE001
+                    continue
+                if not (window_start <= pub <= future_limit):
+                    continue
+                current = best.get(vid)
+                if current is None:
+                    best[vid] = it
+                    continue
+                current_exact = not bool(current.get("viewsApprox", False))
+                item_exact = not bool(it.get("viewsApprox", False))
+                if (item_exact and not current_exact) or (
+                    item_exact == current_exact
+                    and int(it.get("views", 0)) > int(current.get("views", 0))
+                ):
+                    best[vid] = it
+
+    metrics: Dict[str, Tuple[float, str, Optional[int], Optional[float], Optional[float]]] = {}
+    for vid, it in best.items():
+        metrics[vid] = rising_metrics(it, now, history)
+    prune_history(history, now, max_age_days)
+    return metrics
 
 
 def select_period(
@@ -551,12 +706,14 @@ def select_period(
     now: dt.datetime,
     hours: int,
     top_per_type: int = TOP_PER_TYPE,
-    prev_updated_at: Optional[dt.datetime] = None,
-    prev_views: Optional[Dict[str, int]] = None,
+    metrics_by_id: Optional[
+        Dict[str, Tuple[float, str, Optional[int], Optional[float], Optional[float]]]
+    ] = None,
 ) -> List[Dict[str, Any]]:
     """기간 창 안의 영상 중 일반/쇼츠 각각 급상승순(시간당 조회수) 상위 N개를 뽑아 합친다.
 
-    직전 수집본(prev_updated_at, prev_views)이 주어지면 실제 증가량 기반 속도를 우선 사용한다.
+    metrics_by_id 가 주어지면 전체 후보 히스토리로 미리 계산해 둔 지표를 사용한다.
+    없으면 모든 영상을 평균 속도(avg)로 계산한다. 근사 조회수(viewsApprox=True)는 항상 avg다.
     """
     window_start = now - dt.timedelta(hours=hours)
     future_limit = now + dt.timedelta(hours=2)
@@ -567,7 +724,12 @@ def select_period(
         except Exception:  # noqa: BLE001
             continue
         if window_start <= pub <= future_limit:
-            in_window.append((it, rising_metrics(it, now, prev_updated_at, prev_views)))
+            metrics = None
+            if metrics_by_id is not None and not bool(it.get("viewsApprox", False)):
+                metrics = metrics_by_id.get(it.get("videoId"))
+            if metrics is None:
+                metrics = rising_metrics(it, now, None)
+            in_window.append((it, metrics))
     in_window.sort(key=lambda pair: (-pair[1][0], -int(pair[0]["views"]), pair[0]["videoId"]))
 
     def pick(is_short: bool):
@@ -623,9 +785,13 @@ def build_rankings(
     region_results: Dict[str, List[Dict[str, Any]]],
     now: dt.datetime,
     top_per_type: int = TOP_PER_TYPE,
-    prev_updated_at: Optional[dt.datetime] = None,
-    prev_views: Optional[Dict[str, int]] = None,
+    history: Optional[Dict[str, Dict[str, Any]]] = None,
+    history_max_age_days: float = HISTORY_MAX_AGE_DAYS,
 ) -> Dict[str, Any]:
+    """랭킹 문서를 만든다. history 가 주어지면 전체 후보 기준점을 갱신(in-place)한다."""
+    if history is None:
+        history = {}
+    metrics_by_id = apply_history(region_results, now, history, history_max_age_days)
     regions: Dict[str, Any] = {}
     for region, results in region_results.items():
         all_items: List[Dict[str, Any]] = []
@@ -643,7 +809,9 @@ def build_rankings(
             regions[region]["periods"][period] = {
                 "label": PERIOD_LABELS[period],
                 "windowHours": hours,
-                "items": select_period(all_items, now, hours, top_per_type, prev_updated_at, prev_views),
+                "items": select_period(
+                    all_items, now, hours, top_per_type, metrics_by_id=metrics_by_id
+                ),
             }
     return {
         "schemaVersion": SCHEMA_VERSION,
@@ -655,7 +823,10 @@ def build_rankings(
         "remoteFeedUrl": REMOTE_FEED_HINT,
         "basisNote": (
             "국내·국외 주요 공개 채널이 최근 30일 안에 올린 실제 유튜브 영상을 수집해 시간당 조회수 증가 속도(급상승순) 순으로 정렬한 것입니다. "
-            "시간당 조회수 = 직전 수집본 대비 실제 증가량(증가 조회수 ÷ 경과 시간)이며, 직전 수집본에 없던 신규 영상은 조회수 ÷ (업로드 후 경과시간 + 2시간)으로 계산합니다. "
+            "시간당 조회수 = 정확한 조회수의 직전 기준 관측 대비 실제 증가량(증가 조회수 ÷ 경과 시간, 최소 1시간 간격)이며, "
+            "간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 사용하고, 기준 관측이 없거나 신규 영상이거나 조회수가 줄어들면 "
+            "조회수 ÷ (업로드 후 경과시간 + 2시간)으로 계산합니다. "
+            "채널 동영상 탭의 반올림 표시값(근사 조회수) 영상은 증가량 계산에서 제외하고 항상 이 평균 방식으로 계산합니다. "
             "앱에서 조회수순으로도 바꿔 볼 수 있습니다. "
             "일간은 최근 48시간, 주간은 최근 7일, 월간은 최근 30일 안에 업로드된 영상이 대상이며, "
             "조회수는 수집 시점 기준이라 이후 달라질 수 있습니다. "
@@ -720,11 +891,16 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
                 if vph_ok:
                     prev_vph = vph
                 delta_fields_ok = True
+                views_approx = it.get("viewsApprox")
+                if not isinstance(views_approx, bool):
+                    errors.append(f"{tag}: viewsApprox not bool")
+                if source == "delta" and bool(views_approx):
+                    errors.append(f"{tag}: viewsApprox=true must not have delta (viewsApprox & delta)")
                 if source not in ("delta", "avg"):
                     delta_fields_ok = False
                     errors.append(f"{tag}: bad viewsPerHourSource {source!r}")
                 elif source == "delta":
-                    # 직전 수집본 대비 증가량 기반: deltaViews / deltaHours == viewsPerHour
+                    # 기준 관측(anchor) 대비 증가량 기반: deltaViews / deltaHours == viewsPerHour, deltaHours >= 1시간
                     dv = it.get("deltaViews")
                     dh = it.get("deltaHours")
                     dvph = it.get("deltaViewsPerHour")
@@ -819,11 +995,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--min-items", type=int, default=30, help="검증 최소 항목 수(기간별)")
     ap.add_argument("--allow-warn", action="store_true", help="검증 경고가 있어도 저장")
     ap.add_argument(
-        "--prev",
-        default=str(ROOT / "public" / "rankings.json"),
-        help="직전 수집본 JSON 경로 (잠금 파일 아님, 증가량 계산용. 없으면 평균 속도로 계산)",
+        "--history",
+        default=str(DEFAULT_HISTORY_PATH),
+        help="전체 후보 히스토리 JSON 경로 (기준 관측 저장, 기본 collector/history.json)",
     )
-    ap.add_argument("--no-prev", action="store_true", help="직전 수집본을 무시하고 평균 속도만 사용")
+    ap.add_argument(
+        "--history-max-age-days",
+        type=float,
+        default=HISTORY_MAX_AGE_DAYS,
+        help="이 기간(일)보다 오래된 기준 관측은 삭제 (기본 35일)",
+    )
     args = ap.parse_args(argv)
 
     if args.now:
@@ -841,18 +1022,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         ]
     )
 
-    prev_updated_at: Optional[dt.datetime] = None
-    prev_views: Dict[str, int] = {}
-    if not args.no_prev:
-        prev_path = Path(args.prev) if args.prev else None
-        prev_updated_at, prev_views = load_previous_snapshot(prev_path)
-        if prev_updated_at is not None:
-            print(
-                f"previous snapshot: {prev_path} updatedAt={to_iso_utc(prev_updated_at)} "
-                f"videos={len(prev_views)} ({(now - prev_updated_at).total_seconds() / 3600.0:.2f}h ago)"
-            )
-        else:
-            print("previous snapshot: none (평균 속도로 계산)")
+    history_path = Path(args.history) if args.history else None
+    history = load_history(history_path)
+    print(f"history: {history_path} entries={len(history)}")
 
     region_results: Dict[str, List[Dict[str, Any]]] = {}
     for region in ("domestic", "global"):
@@ -887,19 +1059,33 @@ def main(argv: Optional[List[str]] = None) -> int:
         region_results,
         now,
         top_per_type=args.top_per_type,
-        prev_updated_at=prev_updated_at,
-        prev_views=prev_views,
+        history=history,
+        history_max_age_days=args.history_max_age_days,
     )
     summary = summarize(doc)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
 
     basis_counts: Dict[str, int] = {}
+    approx_delta = 0
+    delta_items = 0
+    delta_hours_min: Optional[float] = None
     for region in ("domestic", "global"):
         for period in PERIOD_HOURS:
             for it in doc["regions"][region]["periods"][period]["items"]:
                 key = str(it.get("viewsPerHourSource"))
                 basis_counts[key] = basis_counts.get(key, 0) + 1
+                if it.get("viewsPerHourSource") == "delta":
+                    delta_items += 1
+                    dh = it.get("deltaHours")
+                    if isinstance(dh, (int, float)) and not isinstance(dh, bool):
+                        delta_hours_min = dh if delta_hours_min is None else min(delta_hours_min, float(dh))
+                    if it.get("viewsApprox"):
+                        approx_delta += 1
     print("viewsPerHourSource:", json.dumps(basis_counts, ensure_ascii=False))
+    print(
+        f"viewsApprox+delta: {approx_delta}, delta items: {delta_items}, "
+        f"min deltaHours: {delta_hours_min}"
+    )
 
     errors = validate_rankings(doc, min_items=args.min_items)
     if errors:
@@ -917,6 +1103,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(payload, encoding="utf-8")
         print(f"wrote {out} ({out.stat().st_size:,} bytes)")
+    if history_path is not None:
+        save_history(history_path, history)
+        print(f"wrote {history_path} ({history_path.stat().st_size:,} bytes, entries={len(history)})")
     return 0
 
 

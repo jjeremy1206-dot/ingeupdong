@@ -52,6 +52,40 @@ def main() -> int:
                         f"shorts={s['shorts']:2} channels={s['channels']:2} "
                         f"topViews={s['topViews']:,} topVPH={s['topViewsPerHour']:,.1f}"
                     )
+            source_counts = {"delta": 0, "avg": 0}
+            approx_delta = 0
+            delta_min_hours = None
+            for region in ("domestic", "global"):
+                for period in fr.PERIOD_HOURS:
+                    for it in doc["regions"][region]["periods"][period]["items"]:
+                        src = it.get("viewsPerHourSource")
+                        source_counts[src] = source_counts.get(src, 0) + 1
+                        if src == "delta":
+                            if it.get("viewsApprox"):
+                                approx_delta += 1
+                            dh = it.get("deltaHours")
+                            if isinstance(dh, (int, float)) and not isinstance(dh, bool):
+                                delta_min_hours = dh if delta_min_hours is None else min(delta_min_hours, dh)
+            print(
+                f"  viewsPerHourSource: delta={source_counts.get('delta', 0)} avg={source_counts.get('avg', 0)} "
+                f"| viewsApprox=true & delta={approx_delta} | min deltaHours={delta_min_hours}"
+            )
+    history_path = ROOT / "collector" / "history.json"
+    if history_path.exists():
+        history = fr.load_history(history_path)
+        ranked_ids = set()
+        for p in paths:
+            if p.exists():
+                doc = json.loads(p.read_text(encoding="utf-8"))
+                for region in ("domestic", "global"):
+                    for period in fr.PERIOD_HOURS:
+                        for it in doc.get("regions", {}).get(region, {}).get("periods", {}).get(period, {}).get("items", []):
+                            ranked_ids.add(it.get("videoId"))
+        out_of_rank = sum(1 for vid in history if vid not in ranked_ids)
+        print(
+            f"[history] {history_path.name}: entries={len(history)} "
+            f"(순위 밖 후보 {out_of_rank}개 포함) ({history_path.stat().st_size:,} bytes)"
+        )
     return 1 if failed else 0
 
 

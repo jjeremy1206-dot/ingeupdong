@@ -85,8 +85,8 @@ android {
         applicationId = "com.ingeupdong.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -156,6 +156,9 @@ dependencies {
 
     // Google AdMob (하단 띠 배너 광고)
     implementation("com.google.android.gms:play-services-ads:23.6.0")
+
+    // 새 1위 로컬 알림 (6시간 주기 WorkManager 작업, exact alarm 미사용)
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

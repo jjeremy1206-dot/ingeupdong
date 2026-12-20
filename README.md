@@ -1,19 +1,19 @@
-# 인급동 (Ingeupdong) v0.3.0
+# 인급동 (Ingeupdong) v0.4.0
 
 유튜브 인기 급상승(인급동) 영상을 **국내 | 국외**, **주간 | 월간 | 일간**, **전체 | 일반 영상 | 쇼츠**, **카테고리**로 나눠
-**급상승순(직전 수집본 대비 시간당 조회수 증가량)** 또는 **조회수순**으로 보여 주는 안드로이드 앱입니다.
+**급상승순(직전 기준 관측 대비 시간당 조회수 증가량)** 또는 **조회수순**으로 보여 주는 안드로이드 앱입니다.
 유료 YouTube Data API 키 없이, YouTube가 공개하는 **채널 RSS**와 **공개 채널 페이지**만으로 실제 영상 데이터를 수집했습니다.
 
 - 패키지명: `com.ingeupdong.android`
 - 앱 표시 이름: `인급동`
 - `minSdk` 26 / `compileSdk`·`targetSdk` 36
-- `versionCode` 3 / `versionName` `0.3.0`
-- 배포 파일: `downloads/ingeupdong-v0.3.0.apk` / `downloads/ingeupdong-v0.3.0.aab` (업로드 키 `/workspace/.keys/ingeupdong-upload.jks` 로 서명한 정식 릴리스 빌드)
+- `versionCode` 4 / `versionName` `0.4.0`
+- 배포 파일: `downloads/ingeupdong-v0.4.0.apk` / `downloads/ingeupdong-v0.4.0.aab` (업로드 키 `/workspace/.keys/ingeupdong-upload.jks` 로 서명한 정식 릴리스 빌드)
 - 개인정보처리방침: https://jjeremy1206-dot.github.io/ingeupdong/privacy.html (`public/privacy.html` → `gh-pages` 루트)
 - 광고: 화면 최하단 Google AdMob 띠 배너(`play-services-ads 23.6.0`) — 실 ID 전까지는 Google 공식 테스트 ID
 - 스토어 등록 자료: `store/store-listing-ko.md`, `store/icon-512.png`, `store/feature-graphic-1024x500.png`
 
-## 기능 (v0.3.0)
+## 기능 (v0.4.0)
 
 - 상단 고정: 로고 헤더 + `국내` | `국외` 세그먼트
 - 컴팩트 필터(목록 머리말에 배치 — 아래로 스크롤하면 접혀 카드가 화면을 넓게 씀, TV맛집노트와 같은 방식)
@@ -25,10 +25,20 @@
   그리고 **시간당 증가 속도 배지**(`▲ 시간당 1.5만회`)로 왜 급상승인지 한눈에 보이게 표시
 - 카드 탭 → `https://www.youtube.com/watch?v=…` (쇼츠는 `https://www.youtube.com/shorts/…`) `ACTION_VIEW` 인텐트로 유튜브 앱/브라우저 열기
 - 데이터 소스: `assets/rankings.json` 번들 내장(첫 실행 즉시 표시) + 원격 피드 `https://jjeremy1206-dot.github.io/ingeupdong/rankings.json` 새로고침 지원. 원격이 실패하면 **조용히 내장/저장 데이터 사용**
-- 정보 다이얼로그(우측 상단 ⓘ 또는 목록 하단 탭): 갱신 시각(KST), 수집 채널 수, 데이터 기준(기간·정렬 공식 안내), 원격 피드 주소, 광고·개인정보 안내와 **개인정보처리방침 열기** 버튼, 새로고침 버튼
-- **진짜 급상승 속도(v0.3.0)**: 수집기가 기존 `public/rankings.json`(= 직전 수집본)의 `updatedAt`과 모든 영상의 `(videoId, views)`를 읽어,
-  경과 시간 `deltaHours >= 0.25` 이고 `views >= prevViews` 인 영상은 `viewsPerHour = round((views - prevViews) / deltaHours, 1)` 로 계산합니다.
-  직전 수집본에 없던 신규 영상·초기 실행·너무 짧은 간격·조회수 감소 시에는 기존 `views / max(경과시간 + 2.0, 2.0)` 으로 폴백합니다.
+- 정보 다이얼로그(우측 상단 ⓘ 또는 목록 하단 탭): 갱신 시각(KST), 수집 채널 수, 데이터 기준(기간·정렬 공식 안내), **새 1위 알림 설정**, 원격 피드 주소, 광고·개인정보 안내와 **개인정보처리방침 열기** 버튼, 새로고침 버튼
+- **정확 조회수만 증가량 계산(v0.4.0)**: 근사 조회수(`viewsApprox: true`, 채널 동영상 탭의 반올림 표시값)는 증가량 계산에서 **완전 제외**합니다.
+  현재 관측이나 기준 관측 중 하나라도 근사치면 `viewsPerHourSource = "avg"`, `deltaViews/deltaHours/deltaViewsPerHour = null` 이며, 근사 관측은 `collector/history.json` 의 기준점(anchor)을 절대 덮어쓰지 않습니다.
+- **전체 후보 히스토리 + 최소 1시간 간격(v0.4.0)**: `collector/history.json` 에 순위 120개로 자르기 **전** 전체 후보(정확 조회수)의 기준 관측을 `videoId` 별로 저장합니다
+  (`{ "<videoId>": { "anchorViews", "anchorSeenAt", "lastDeltaViewsPerHour", "lastDeltaHours" } }`, 35일 넘게 갱신되지 않은 항목은 삭제).
+  경과 시간이 **1시간 이상(`>= 1.0`)** 이면 `round((views - anchorViews) / 경과 시간, 1)` 로 계산하고 기준점을 현재 관측으로 옮깁니다(증가량이 음수면 `avg` 폴백, 기준점 유지).
+  **1시간 미만**이면 새로 계산하지 않고 직전에 측정한 증가 속도(`lastDeltaViewsPerHour`·`lastDeltaHours`, `lastDeltaHours >= 1.0`)를 그대로 쓰며 기준점은 옮기지 않습니다.
+  기준점이 없으면 현재 관측을 기준점으로 저장하고 이번엔 `avg` 입니다. 근거 필드 `viewsPerHourSource`(=`"delta"` | `"avg"`), `deltaViews`, `deltaHours`, `deltaViewsPerHour` 가 항목마다 저장됩니다.
+- **새 1위 로컬 알림(v0.4.0)**: 정보 다이얼로그의 **알림** 영역에서 **"새 1위 알림"** 토글(기본 꺼짐)을 켜면,
+  `WorkManager` 주기 작업(`NewTopCheckWorker`, **6시간**, `NetworkType.CONNECTED`, exact alarm 미사용)이 원격 `rankings.json` 을 받아 **국내 일간 1위**와 **국외 일간 1위**의 `videoId` 를 기기에 저장된 기준과 비교합니다.
+  처음 켤 때는 기준(`updatedAt`, 국내/국외 일간 1위 `videoId`)만 저장하고 알림을 보내지 않으며, `updatedAt` 이 같으면 건너뜁니다. 1위가 바뀌면 제목 `국내 인급동 새 1위` / `국외 인급동 새 1위`, 본문에 영상 제목·채널명으로 로컬 알림을 띄웁니다(동시 변경 시 각각 1건, 최대 2건).
+  알림을 탭하면 앱이 열려 해당 영상이 있는 탭(**국내/국외 · 일간**)으로 이동합니다(유튜브로 바로 보내지 않음).
+  Android 13+(API 33+)의 `POST_NOTIFICATIONS` 권한은 **토글을 켤 때만** 요청하고, 거부하면 토글을 꺼진 상태로 되돌리고 이유를 한 줄로 안내합니다.
+- **진짜 급상승 속도(v0.3.0)**: 수집기가 `collector/history.json` 의 기준 관측과 비교해 급상승 속도를 계산합니다(위 v0.4.0 규칙 적용).
   근거 필드 `viewsPerHourSource`(=`"delta"` | `"avg"`), `deltaViews`, `deltaHours`, `deltaViewsPerHour` 가 항목마다 저장됩니다.
 - **Google AdMob 하단 띠 배너(v0.3.0)**: `ui/components/AdBanner.kt`(AdView 320×50, 화면이 사라지면 `destroy()`) · `ads/AdsConfig.kt`(BuildConfig 값·형식 검사) ·
   `AndroidManifest.xml`(`com.google.android.gms.ads.APPLICATION_ID` 메타데이터, `com.google.android.gms.permission.AD_ID`)
@@ -40,9 +50,10 @@
 - `schedule`: `cron: "0 0,6,12,18 * * *"` — UTC 00·06·12·18시 = **KST 09·15·21·03시**(하루 4번) + `workflow_dispatch` 수동 실행
 - `permissions: contents: write`
 - Python 3.11 환경에서 `python3 collector/fetch_rankings.py --workers 6` → `python3 collector/validate_rankings.py` 실행 (검증 실패 시 중단·배포 안 함)
-- `fetch_rankings.py` 는 워크플로 수정 없이도 기본 경로 `public/rankings.json` 을 직전 수집본으로 자동으로 읽어 증가량(`delta`) 기반 `viewsPerHour` 를 계산합니다. (`--prev` 로 경로 변경, `--no-prev` 로 평균 속도만 사용 가능)
+- `fetch_rankings.py` 는 기본 경로 `collector/history.json` 을 전체 후보 히스토리로 읽고 갱신합니다. (`--history` 로 경로 변경, `--history-max-age-days` 기본 35일)
+  **워크플로 파일 변경 필요(v0.4.0)**: 동봉된 `downloads/ingeupdong-update-rankings-v0.4.yml` 처럼 커밋 단계에서 `collector/history.json` 도 `git diff` 확인과 `git add` 대상에 넣어야 자동 수집이 히스토리를 이어 갑니다.
 - 변경 사항이 있으면:
-  1. `public/rankings.json`과 `app/src/main/assets/rankings.json`을 `main`에 커밋·푸시
+  1. `public/rankings.json`, `app/src/main/assets/rankings.json`, `collector/history.json` 을 `main`에 커밋·푸시
   2. `gh-pages` 브랜치 루트에 `rankings.json` + `.nojekyll` 배포 (GitHub Pages가 `https://jjeremy1206-dot.github.io/ingeupdong/rankings.json`로 서빙)
 
 ## 폴더 구조
@@ -53,29 +64,31 @@ ingeupdong-android/
 ├── app/src/main/
 │   ├── assets/rankings.json               # 앱 번들 랭킹 데이터 (실제 수집 데이터)
 │   ├── java/com/ingeupdong/android/
-│   │   ├── MainActivity.kt
+│   │   ├── MainActivity.kt               # 알림 탭 인텐트(국내/국외 · 일간) 수신
 │   │   ├── ads/AdsConfig.kt               # AdMob 앱·배너 ID(BuildConfig)와 형식 검사
 │   │   ├── data/ (RankingModels, RankingJson, RankingFilters, RankingRepository)
+│   │   ├── notifications/ (NewTopLogic, NewTopStore, NewTopNotifier, NewTopCheckWorker=6시간 WorkManager, NotificationTarget)
 │   │   ├── ui/ (AppViewModel, InguepDongApp, components/RankingCard, components/AdBanner, theme/Theme)
 │   │   └── util/ (Formatters, YoutubeLinks, Links=개인정보처리방침 URL)
-│   └── res/ (아이콘·테마·문자열)
+│   └── res/ (아이콘·테마·문자열, ic_stat_new_top.xml=알림 아이콘)
 ├── collector/
-│   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (증가량 기반 viewsPerHour 계산)
-│   ├── channels.json                      # 수집 대상 채널 목록 (국내 119 · 국외 169)
+│   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
+│   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 120개로 자르기 전, 35일 만료)
+│   ├── channels.json                      # 수집 대상 채널 목록 (국내 120 · 국외 169)
 │   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta 근거 검증 CLI
-│   ├── test_fetch_rankings.py             # 수집기 단위·스키마 테스트 (25개)
+│   ├── test_fetch_rankings.py             # 수집기 단위·스키마 테스트 (27개)
 │   └── discover.py                        # 채널 ID 찾기 보조 스크립트
-├── public/rankings.json                   # 원격 피드(GitHub Pages) 배포용 사본 (다음 수집의 직전 스냅샷)
+├── public/rankings.json                   # 원격 피드(GitHub Pages) 배포용 사본
 ├── public/privacy.html                    # 한국어 개인정보처리방침 (gh-pages 루트로 배포)
 ├── store/                                 # Play 스토어 등록 자료 (store-listing-ko.md, icon-512.png, feature-graphic-1024x500.png, make_store_graphics.py)
 ├── design/make_icon.py                    # 앱 아이콘 생성 스크립트 + icon_preview.png
-└── app/src/test/...                       # Android 단위 테스트 21개 (debug·release 변형 각각)
+└── app/src/test/...                       # Android 단위 테스트 32개 (debug·release 변형 각각)
 ```
 
 ## 데이터 수집
 
 ```bash
-# 전체 수집 → app/src/main/assets/rankings.json, public/rankings.json 갱신
+# 전체 수집 → app/src/main/assets/rankings.json, public/rankings.json, collector/history.json 갱신
 python3 collector/fetch_rankings.py --workers 8
 
 # 캐시 사용 (디버깅·재실행)
@@ -97,23 +110,42 @@ python3 -m unittest collector/test_fetch_rankings.py -v
    - RSS 15개 이후의 일반 영상도 동영상 탭에서 보강하며, 이때 조회수·시각은 YouTube 화면 표시값(`55M`, `3 days ago`)을 파싱한 **근사치**이고 JSON에 `"viewsApprox": true`로 표시됩니다.
 3. 기간별로 거릅니다: **일간 = 최근 48시간**, **주간 = 최근 7일**, **월간 = 최근 30일** (`updatedAt` 기준).
    - 동영상 탭의 `1 month ago` 표시는 실제 30~59일 전일 수 있어 보수적으로 45일 전으로 계산해 월간 창(30일)에서 제외합니다.
-4. 각 영상에 **시간당 조회수 증가 속도**를 계산합니다:
-   - **직전 수집본이 있는 영상** (기본 경로 `public/rankings.json`, 같은 `videoId` 존재, `deltaHours = now - prev.updatedAt >= 0.25h`, `views >= prevViews`):
-     `deltaViews = views - prevViews`, `viewsPerHour = round(deltaViews / deltaHours, 1)`, `viewsPerHourSource = "delta"`
-     (증가량이 0이면 `viewsPerHour = 0.0` — 실제로 늘지 않은 영상은 급상승 목록 아래로 내려갑니다)
-   - **신규 영상·초기 실행·너무 짧은 간격·조회수 감소(보정)**: `viewsPerHour = round(views / max(ageHours + 2.0, 2.0), 1)`, `viewsPerHourSource = "avg"` (갓 올라온 영상도 분모 최소 2시간)
+4. 각 영상에 **시간당 조회수 증가 속도**를 계산합니다 (`collector/history.json` 의 기준 관측 사용):
+   - **근사 조회수(`viewsApprox: true`)**: 증가량 계산에서 완전 제외. 항상 평균 속도(`viewsPerHourSource = "avg"`, delta 필드 `null`)이며 기준점(anchor)을 덮어쓰지 않습니다.
+   - **기준점이 없는 정확 조회수 영상**(신규·첫 수집): 현재 관측을 기준점으로 저장하고 이번에는 `avg`(`viewsPerHour = round(views / max(ageHours + 2.0, 2.0), 1)`).
+   - **정확 조회수 + 기준점 있음, 경과 시간 >= 1시간**: `deltaViews = views - anchorViews`, `deltaHours = 경과 시간(시간)`, `viewsPerHour = round(deltaViews / deltaHours, 1)`, `viewsPerHourSource = "delta"`.
+     계산에 성공하면(증가량 >= 0) 기준점을 현재 관측으로 옮기고 `lastDeltaViewsPerHour`·`lastDeltaHours` 를 갱신합니다. 증가량이 음수(조회수 보정)면 `avg` 로 폴백하고 기준점은 그대로 둡니다.
+   - **경과 시간 < 1시간**: 새로 계산하지 않고 직전에 측정한 `lastDeltaViewsPerHour`·`lastDeltaHours`(`lastDeltaHours >= 1.0`)를 그대로 사용합니다(`viewsPerHourSource = "delta"`, `deltaViews` 는 `round(deltaViews/deltaHours,1)` 가 일치하도록 복원). 직전 delta 가 없거나 `lastDeltaHours < 1.0` 이면 `avg`. **기준점은 옮기지 않습니다.**
+   - `collector/history.json` 은 순위 120개로 자르기 전 **전체 후보**(월간 창 이내, 같은 videoId 는 정확 조회수·최대 조회수 우선)로 갱신되고, 기준 관측이 **35일 초과**로 오래된 항목은 삭제됩니다.
 5. 국내/국외 × 기간마다 **일반 영상 상위 60개 + 쇼츠 상위 60개**(총 120개)를 급상승순(`viewsPerHour` 내림차순, 동률이면 `views`·`videoId` 순)으로 합쳐 저장합니다.
    앱에서 `일반 영상`/`쇼츠` 필터를 고르면 각각 60개씩, 화면 순서대로 1, 2, 3… 순위가 매겨지며,
    `조회수순`으로 바꾸면 함께 저장된 `views`로 다시 정렬합니다.
 
 ### 채널 구성 (v0.2.0)
 
-- **국내 119곳**: 예능·토크 36 · 이슈·정보 33 · 먹방·일상 13 · 게임 12 · 스포츠·기타 12 · **음악 13**
+- **국내 120곳**: 예능·토크 36 · 이슈·정보 33 · 먹방·일상 11 · **여행 3** · 게임 12 · 스포츠·기타 12 · **음악 13**
+  - v0.4.0에서 여행 성격이 뚜렷한 채널을 `여행` 카테고리로 분리했습니다: **곽튜브**, **원지의하루** (기존 `먹방·일상`에서 이동) + **빠니보틀 Pani Bottle** 추가.
   - v0.1.0에서 국내 음악(아이돌 뮤비) 채널이 45곳(38%)으로 쏠려 있던 것을 13곳(11%)으로 줄이고,
     채널십오야·뜬뜬·TEO·빠더너스·크크조이(Joy), 사피엔스 스튜디오·보다 BODA·김작가 TV·KBS/EBS 다큐, 곽튜브·원지의하루·우정잉·만개의레시피,
     동수칸TV·랄로·강지·PAKA, SPOTV·MBC Sports+·KBS N SPORTS·스포타임 등 다양한 인기 채널을 보강했습니다.
   - 결과(2026-12-20 수집 기준) 국내 주간 120개 중 음악은 29개(24%), 월간 33개(28%), 일간 8개(7%)로 v0.1.0(주간 65·월간 74개)보다 크게 낮아졌습니다.
 - **국외 169곳**: 기존 구성 유지 (스포츠·뉴스·게임·코미디·크리에이터·테크 등)
+
+### `collector/history.json` (전체 후보 기준 관측 히스토리)
+
+```jsonc
+{
+  "<videoId>": {
+    "anchorViews": 123456,                    // 마지막 정확 조회수 기준점
+    "anchorSeenAt": "2026-12-20T09:27:20Z",   // 기준점을 관측한 시각(UTC)
+    "lastDeltaViewsPerHour": 54304.5,          // 직전 delta 측정값 (없으면 null)
+    "lastDeltaHours": 6.02                     // 직전 delta 경과 시간(시간), >= 1.0 (없으면 null)
+  }
+}
+```
+
+- 순위 120개로 자르기 전의 전체 후보를 videoId 별로 저장합니다. `viewsApprox: true` 관측은 기준점을 만들거나 덮어쓰지 않습니다.
+- 기준 관측이 35일 넘게 지난 항목은 `fetch_rankings.py` 실행 시 삭제됩니다.
 
 ### `rankings.json` 스키마 (schemaVersion 1)
 
@@ -150,12 +182,12 @@ python3 -m unittest collector/test_fetch_rankings.py -v
 | `videoId` | 유튜브 영상 ID (11자) |
 | `title` | 영상 제목 (원문) |
 | `channelId` / `channelName` | 채널 |
-| `category` | 수집 채널 분류 (국내: 예능·토크, 이슈·정보, 먹방·일상, 게임, 스포츠·기타, 음악 / 국외: 스포츠, 뉴스, 게임, 크리에이터 등) |
+| `category` | 수집 채널 분류 (국내: 예능·토크, 이슈·정보, 먹방·일상, 여행, 게임, 스포츠·기타, 음악 / 국외: 스포츠, 뉴스, 게임, 크리에이터 등) |
 | `views` | 누적 조회수(정수) |
 | `viewsPerHour` | **시간당 조회수 증가 속도** — 기본 정렬 기준. `delta`면 `deltaViewsPerHour`, `avg`면 `round(views / max(경과시간 + 2.0, 2.0), 1)` |
-| `viewsPerHourSource` | `"delta"`(직전 수집본 대비 실제 증가량) 또는 `"avg"`(평균 속도 폴백) |
-| `deltaViews` / `deltaHours` / `deltaViewsPerHour` | `delta`일 때의 근거: 증가 조회수(정수), 수집 간 경과 시간(시간, 소수 셋째 자리), `round(deltaViews / deltaHours, 1)`. `avg`면 모두 `null` |
-| `viewsApprox` | `true`면 동영상 탭의 반올림 표시값(`55M` 등) 기반 근사치 |
+| `viewsPerHourSource` | `"delta"`(기준 관측 대비 실제 증가량, `deltaHours >= 1`, `viewsApprox: false`만) 또는 `"avg"`(평균 속도 폴백). `viewsApprox: true` 영상은 항상 `"avg"` |
+| `deltaViews` / `deltaHours` / `deltaViewsPerHour` | `delta`일 때의 근거: 증가 조회수(정수), 경과 시간(시간, 최소 1.0), `round(deltaViews / deltaHours, 1)`. `avg`면 모두 `null` |
+| `viewsApprox` | `true`면 동영상 탭의 반올림 표시값(`55M` 등) 기반 근사치 — 증가량(`delta`) 계산에서 완전 제외 |
 | `publishedAt` | 업로드 시각(UTC ISO-8601) |
 | `durationSeconds` / `durationText` | 일반 영상 길이(초 / `3:20`). 쇼츠는 null |
 | `isShort` | 쇼츠 여부 |
@@ -184,29 +216,30 @@ export JAVA_HOME=/workspace/.toolchain/jdk17
 export ANDROID_HOME=/workspace/.toolchain/sdk
 cd /workspace/ingeupdong-android
 
-# 단위 테스트 (debug·release 변형 각 21개)
+# 단위 테스트 (debug·release 변형 각 32개)
 ./gradlew --no-daemon test
 
 # 릴리스 서명 빌드 (local.properties 에 RELEASE_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD 가 있으면 release 서명)
 ./gradlew --no-daemon bundleRelease assembleRelease
-cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.3.0.aab
-cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.3.0.apk
+cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.4.0.aab
+cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.4.0.apk
 
 # 서명 검증
-$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.3.0.apk
-$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.3.0.aab
+$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.4.0.apk
+$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.4.0.aab
 ```
 
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
-- Android 단위 테스트 21개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성, JSON 파싱 실패 처리, 최신 문서 선택)
-- 수집기 테스트: `collector/test_fetch_rankings.py` (총 25개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 직전 스냅샷 로딩·delta 계산·폴백(신규·짧은 간격·감소)·delta 검증, 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
+- Android 단위 테스트 32개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간)
+- 수집기 테스트: `collector/test_fetch_rankings.py` (총 27개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
 
 ## 알려진 한계
 
-- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 288개 채널(국내 119·국외 169)의 최근 업로드 기준입니다.
-- 동영상 탭에서 보강한 항목은 조회수·업로드 시각이 YouTube 표시값 기반 근사치(`viewsApprox: true`)입니다. `viewsPerHour` 계산과 정렬에는 이 값을 그대로 사용합니다.
+- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 289개 채널(국내 120·국외 169)의 최근 업로드 기준입니다.
+- 동영상 탭에서 보강한 항목은 조회수·업로드 시각이 YouTube 표시값 기반 근사치(`viewsApprox: true`)입니다. v0.4.0부터 이 항목들은 증가량 계산에서 완전히 제외되어 `viewsPerHour` 는 항상 평균 속도(`views / (경과시간 + 2시간)`)로만 계산합니다.
 - 조회수는 수집 시점 기준이며 이후 변동됩니다. `viewsPerHour`는 수집 시점의 `views`와 `updatedAt` 기준 값입니다.
-- `delta` 기반 `viewsPerHour`는 직전 수집본과의 간격이 짧을수록(최소 0.25시간) 반올림 오차가 커집니다. 두 수집본 사이 조회수가 그대로면(특히 `viewsApprox: true` 근사치 영상) `viewsPerHour = 0.0` 으로 계산되어 목록 아래로 내려갑니다.
+- `delta` 기반 `viewsPerHour`는 기준 관측과의 간격이 최소 1시간 이상일 때만 새로 계산하며, 간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 사용합니다. 두 관측 사이 조회수가 그대로인 정확 조회수 영상은 `viewsPerHour = 0.0` 으로 계산되어 목록 아래로 내려갑니다.
+- 새 1위 알림은 기기에서 직접 `WorkManager` 주기 작업(6시간, 네트워크 연결 시)으로 확인하는 로컬 알림입니다. 서버 푸시(FCM)나 exact alarm 을 쓰지 않으므로 실제 알림 시각은 시스템 배터리 최적화에 따라 몇 시간 늦어질 수 있습니다.
 - GitHub Actions의 예약 실행은 GitHub 사정으로 몇 분~수십 분 지연될 수 있습니다.
 - 광고는 현재 Google 공식 테스트 ID로 빌드되어 테스트 광고만 표시됩니다. 실제 수익을 내려면 `local.properties` 에 AdMob 실 ID를 넣고 다시 빌드해야 합니다.

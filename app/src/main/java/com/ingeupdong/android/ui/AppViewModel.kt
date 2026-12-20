@@ -12,6 +12,9 @@ import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.pickNewerDocument
+import com.ingeupdong.android.notifications.NewTopCheckWorker
+import com.ingeupdong.android.notifications.NewTopStore
+import com.ingeupdong.android.notifications.baselineFrom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,12 +44,21 @@ data class RankingUiState(
     val source: FeedSource = FeedSource.BUNDLED,
     val infoVisible: Boolean = false,
     val message: String? = null,
+    /** 새 1위 알림 설정 (기본 꺼짐, 기기에 저장). */
+    val newTopNotificationEnabled: Boolean = false,
+    /** 알림 권한 거부 등으로 켜지 못한 이유 한 줄 안내. */
+    val notificationNotice: String? = null,
+    /** 알림 탭으로 화면을 옮길 때마다 증가 — 목록을 맨 위로 되돌리는 데 쓴다. */
+    val navNonce: Int = 0,
 )
 
 class RankingViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = RankingRepository(application)
-    private val _state = MutableStateFlow(RankingUiState())
+    private val newTopStore = NewTopStore(application)
+    private val _state = MutableStateFlow(
+        RankingUiState(newTopNotificationEnabled = newTopStore.enabled),
+    )
     val state: StateFlow<RankingUiState> = _state.asStateFlow()
 
     init {
@@ -88,8 +100,64 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectSortOrder(sortOrder: SortOrder) = _state.update { it.copy(sortOrder = sortOrder) }
     fun openInfo() = _state.update { it.copy(infoVisible = true) }
-    fun closeInfo() = _state.update { it.copy(infoVisible = false) }
+    fun closeInfo() = _state.update { it.copy(infoVisible = false, notificationNotice = null) }
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    /**
+     * 새 1위 알림 토글.
+     * 켤 때는 현재 문서로 기준(updatedAt·국내/국외 일간 1위 videoId)만 조용히 저장하고(알림 없음)
+     * 6시간 주기 WorkManager 작업을 등록한다. 끌 때는 작업을 취소한다.
+     */
+    fun setNewTopNotificationEnabled(enabled: Boolean) {
+        val app = getApplication<Application>()
+        newTopStore.enabled = enabled
+        if (enabled) {
+            val document = _state.value.document
+            if (document != null) {
+                newTopStore.saveBaseline(baselineFrom(document))
+            } else {
+                newTopStore.clearBaseline()
+            }
+            NewTopCheckWorker.schedule(app)
+            _state.update {
+                it.copy(newTopNotificationEnabled = true, notificationNotice = null)
+            }
+        } else {
+            NewTopCheckWorker.cancel(app)
+            newTopStore.clearBaseline()
+            _state.update {
+                it.copy(newTopNotificationEnabled = false, notificationNotice = null)
+            }
+        }
+    }
+
+    /** Android 13+ 알림 권한을 거부했을 때: 토글을 꺼진 상태로 되돌리고 이유를 한 줄 안내한다. */
+    fun onNotificationPermissionDenied() {
+        newTopStore.enabled = false
+        _state.update {
+            it.copy(
+                newTopNotificationEnabled = false,
+                notificationNotice = "알림 권한이 거부되어 새 1위 알림을 켤 수 없어요. 기기 설정에서 알림을 허용해 주세요.",
+            )
+        }
+    }
+
+    /** 알림을 탭해 들어왔을 때 해당 영상이 있는 탭(국내/국외 · 일간)으로 이동한다. */
+    fun applyNotificationTarget(region: Region, period: Period) {
+        _state.update {
+            it.copy(
+                region = region,
+                period = period,
+                videoType = VideoType.ALL,
+                category = null,
+                sortOrder = SortOrder.RISING,
+                notificationNotice = null,
+                navNonce = it.navNonce + 1,
+            )
+        }
+        // 알림이 알린 최신 원격 피드를 화면에도 반영한다(실패하면 기존 데이터 유지).
+        refreshRemote(manual = false)
+    }
 
     fun refresh() = refreshRemote(manual = true)
 

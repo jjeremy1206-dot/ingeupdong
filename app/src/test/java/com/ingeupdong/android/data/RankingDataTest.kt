@@ -85,6 +85,8 @@ class RankingDataTest {
                         item.viewsPerHourSource == "delta" || item.viewsPerHourSource == "avg",
                     )
                     if (item.viewsPerHourSource == "delta") {
+                        // v0.4.0: 근사 조회수(viewsApprox=true)는 절대 delta 가 될 수 없고, deltaHours >= 1시간이어야 한다.
+                        assertFalse("$region/$period viewsApprox item must not be delta", item.viewsApprox)
                         val dv = item.deltaViews
                         val dh = item.deltaHours
                         val dvph = item.deltaViewsPerHour
@@ -92,7 +94,7 @@ class RankingDataTest {
                         assertNotNull("deltaHours", dh)
                         assertNotNull("deltaViewsPerHour", dvph)
                         assertTrue("deltaViews >= 0", dv!! >= 0L)
-                        assertTrue("deltaHours >= 0.25", dh!! >= 0.25)
+                        assertTrue("deltaHours >= 1.0", dh!! >= 1.0)
                         // deltaViewsPerHour = round(deltaViews / deltaHours, 1) — 소수 첫째 자리 반올림 오차(<= 0.05)만 허용
                         assertEquals("deltaViewsPerHour", dv / dh, dvph!!, 0.051)
                         assertEquals("viewsPerHour == deltaViewsPerHour", dvph, item.viewsPerHour, 1e-9)

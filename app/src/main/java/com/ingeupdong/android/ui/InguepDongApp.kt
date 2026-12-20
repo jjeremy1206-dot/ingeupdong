@@ -1,8 +1,12 @@
 package com.ingeupdong.android.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +44,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,6 +76,8 @@ import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.channelCount
 import com.ingeupdong.android.data.selectRankings
+import com.ingeupdong.android.notifications.NewTopNotifier
+import com.ingeupdong.android.notifications.NotificationTarget
 import com.ingeupdong.android.ui.components.AdBanner
 import com.ingeupdong.android.ui.components.CompactChip
 import com.ingeupdong.android.ui.components.RankingCard
@@ -81,10 +89,21 @@ import com.ingeupdong.android.util.formatUpdatedShortKr
 import com.ingeupdong.android.util.youtubeUrlFor
 
 @Composable
-fun InguepDongApp(viewModel: RankingViewModel = viewModel()) {
+fun InguepDongApp(
+    viewModel: RankingViewModel = viewModel(),
+    navTarget: NotificationTarget? = null,
+    onNavTargetHandled: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    // 새 1위 알림을 탭해 앱이 열리면 해당 영상이 있는 탭(국내/국외 · 일간)으로 이동한다.
+    LaunchedEffect(navTarget) {
+        val target = navTarget ?: return@LaunchedEffect
+        viewModel.applyNotificationTarget(target.region, target.period)
+        onNavTargetHandled()
+    }
 
     LaunchedEffect(state.message) {
         val message = state.message
@@ -146,7 +165,13 @@ fun InguepDongApp(viewModel: RankingViewModel = viewModel()) {
     }
 
     if (state.infoVisible) {
-        InfoDialog(state = state, onClose = viewModel::closeInfo, onRefresh = viewModel::refresh)
+        InfoDialog(
+            state = state,
+            onClose = viewModel::closeInfo,
+            onRefresh = viewModel::refresh,
+            onNewTopNotificationChange = viewModel::setNewTopNotificationEnabled,
+            onNotificationPermissionDenied = viewModel::onNotificationPermissionDenied,
+        )
     }
 }
 
@@ -261,8 +286,8 @@ private fun RankingList(
     val categories = availableCategories(document, state.region, state.period, state.videoType)
     val listState = rememberLazyListState()
 
-    // 국내/국외를 바꾸면 목록 맨 위(필터 머리말)부터 다시 보여 준다.
-    LaunchedEffect(state.region) { listState.scrollToItem(0) }
+    // 국내/국외를 바꾸거나 알림 탭으로 이동하면 목록 맨 위(필터 머리말)부터 다시 보여 준다.
+    LaunchedEffect(state.region, state.period, state.navNonce) { listState.scrollToItem(0) }
 
     LazyColumn(
         state = listState,
@@ -370,7 +395,7 @@ private fun RankingList(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "급상승순 = 직전 수집본 대비 시간당 조회수 증가량 · 수집 시점 기준 · 탭하여 자세히 보기",
+                    text = "급상승순 = 최근 기준 관측 대비 시간당 조회수 증가량 · 수집 시점 기준 · 탭하여 자세히 보기",
                     color = IngeupColors.SubInk,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -478,6 +503,8 @@ private fun InfoDialog(
     state: RankingUiState,
     onClose: () -> Unit,
     onRefresh: () -> Unit,
+    onNewTopNotificationChange: (Boolean) -> Unit,
+    onNotificationPermissionDenied: () -> Unit,
 ) {
     val document = state.document
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -564,7 +591,7 @@ private fun InfoDialog(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "시간당 조회수는 직전 수집본 대비 실제 증가량(증가 조회수 ÷ 경과 시간)으로 계산합니다. 직전 수집본에 없던 신규 영상은 조회수 ÷ (업로드 후 경과시간 + 2시간)으로 계산합니다.",
+                            text = "시간당 조회수는 정확한 조회수의 직전 기준 관측 대비 실제 증가량(증가 조회수 ÷ 경과 시간, 최소 1시간 간격)으로 계산합니다. 간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 쓰고, 기준 관측이 없거나 신규 영상이거나 조회수가 줄어들면 조회수 ÷ (업로드 후 경과시간 + 2시간)으로 계산합니다. 반올림 표시(근사 조회수) 영상은 증가량 계산에서 제외하고 항상 이 평균 방식으로 계산합니다.",
                             fontSize = 12.5.sp,
                             color = IngeupColors.Ink,
                             lineHeight = 18.sp,
@@ -578,12 +605,18 @@ private fun InfoDialog(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "카테고리 칩에서 예능·토크, 이슈·정보, 먹방·일상, 게임, 스포츠·기타, 음악 등으로 골라 볼 수 있습니다. 일부 영상의 조회수는 YouTube 채널 화면에 '만'·'억' 단위로 반올림 표시된 값이어서 정확한 수치는 YouTube 앱에서 확인할 수 있습니다.",
+                            text = "카테고리 칩에서 예능·토크, 이슈·정보, 먹방·일상, 여행, 게임, 스포츠·기타, 음악 등으로 골라 볼 수 있습니다. 일부 영상의 조회수는 YouTube 채널 화면에 '만'·'억' 단위로 반올림 표시된 값이어서 정확한 수치는 YouTube 앱에서 확인할 수 있습니다.",
                             fontSize = 11.5.sp,
                             color = IngeupColors.SubInk,
                             lineHeight = 17.sp,
                         )
                     }
+                    NotificationSettingsSection(
+                        enabled = state.newTopNotificationEnabled,
+                        notice = state.notificationNotice,
+                        onToggle = onNewTopNotificationChange,
+                        onPermissionDenied = onNotificationPermissionDenied,
+                    )
                     InfoSection(title = "원격 피드") {
                         Text(
                             text = document.remoteFeedUrl,
@@ -664,6 +697,76 @@ private fun InfoSection(title: String, content: @Composable () -> Unit) {
         )
         Spacer(Modifier.height(4.dp))
         content()
+    }
+}
+
+/**
+ * 정보/설정 영역의 "새 1위 알림" 토글(기본 꺼짐).
+ * Android 13+ 에서는 토글을 켤 때만 POST_NOTIFICATIONS 권한을 요청하고,
+ * 거부되면 토글을 꺼진 상태로 되돌리고 이유를 한 줄로 안내한다.
+ */
+@Composable
+private fun NotificationSettingsSection(
+    enabled: Boolean,
+    notice: String?,
+    onToggle: (Boolean) -> Unit,
+    onPermissionDenied: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) onToggle(true) else onPermissionDenied()
+    }
+    InfoSection(title = "알림") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "새 1위 알림",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = IngeupColors.Ink,
+                )
+                Text(
+                    text = "6시간마다 확인해 국내·국외 일간 1위가 바뀌면 알려 드려요. (기본 꺼짐)",
+                    fontSize = 11.5.sp,
+                    color = IngeupColors.SubInk,
+                    lineHeight = 16.sp,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = enabled,
+                onCheckedChange = { wantOn ->
+                    if (!wantOn) {
+                        onToggle(false)
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !NewTopNotifier.canPostNotifications(context)
+                    ) {
+                        // Android 13+ 에서는 알림 권한을 토글을 켤 때만 요청한다.
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        onToggle(true)
+                    }
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = IngeupColors.Coral,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = IngeupColors.Outline,
+                    uncheckedBorderColor = IngeupColors.Outline,
+                ),
+            )
+        }
+        if (!notice.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = notice,
+                fontSize = 11.5.sp,
+                color = IngeupColors.CoralDeep,
+                lineHeight = 16.sp,
+            )
+        }
     }
 }
 

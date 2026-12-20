@@ -306,163 +306,349 @@ class RankingLogicTest(unittest.TestCase):
         self.assertTrue(any("expected" in e for e in errs_mismatch))
 
 
-class DeltaRisingTest(unittest.TestCase):
-    """직전 수집본 대비 실제 증가량(delta) 기반 급상승 속도."""
+def _entry(anchor_views: int, anchor_seen_at: dt.datetime, last_vph=None, last_hours=None) -> dict:
+    return {
+        "anchorViews": anchor_views,
+        "anchorSeenAt": fr.to_iso_utc(anchor_seen_at),
+        "lastDeltaViewsPerHour": last_vph,
+        "lastDeltaHours": last_hours,
+    }
 
-    def test_rising_metrics_uses_delta_when_snapshot_exists(self):
-        # 2시간 전 스냅샷: 1,000 → 지금 1,500 이면 시간당 250.0
+
+class HistoryDeltaTest(unittest.TestCase):
+    """collector/history.json 기준 관측(anchor) 기반 delta 규칙."""
+
+    def test_no_anchor_saves_current_as_anchor_and_uses_avg(self):
+        item = _mk("AAAAAAAAAAA", 1000, 10)
+        history = {}
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
+        self.assertEqual(source, "avg")
+        self.assertIsNone(dv)
+        self.assertIsNone(dh)
+        self.assertIsNone(dvph)
+        self.assertEqual(vph, fr.views_per_hour(1000, NOW - dt.timedelta(hours=10), NOW))
+        anchor = history["AAAAAAAAAAA"]
+        self.assertEqual(anchor["anchorViews"], 1000)
+        self.assertEqual(anchor["anchorSeenAt"], fr.to_iso_utc(NOW))
+        self.assertIsNone(anchor["lastDeltaViewsPerHour"])
+        self.assertIsNone(anchor["lastDeltaHours"])
+        # 30분 뒤 다시 봐도 기준점 유지, 직전 delta 도 없어 avg
+        later = NOW + dt.timedelta(minutes=30)
+        item2 = _mk("AAAAAAAAAAA", 1100, 10)
+        item2["publishedAt"] = fr.to_iso_utc(NOW - dt.timedelta(hours=10))
+        vph2, source2, *_ = fr.rising_metrics(item2, later, history)
+        self.assertEqual(source2, "avg")
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorViews"], 1000)
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorSeenAt"], fr.to_iso_utc(NOW))
+        # 그 뒤 2시간 경과 시점(기준점 NOW)과 비교: 1,000 → 2,000 이면 시간당 500.0
+        item3 = _mk("AAAAAAAAAAA", 2000, 10)
+        item3["publishedAt"] = fr.to_iso_utc(NOW - dt.timedelta(hours=10))
+        vph3, source3, dv3, dh3, dvph3 = fr.rising_metrics(item3, NOW + dt.timedelta(hours=2), history)
+        self.assertEqual(source3, "delta")
+        self.assertEqual(dv3, 1000)
+        self.assertEqual(dh3, 2.0)
+        self.assertEqual(dvph3, 500.0)
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorViews"], 2000)
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorSeenAt"], fr.to_iso_utc(NOW + dt.timedelta(hours=2)))
+        self.assertEqual(history["AAAAAAAAAAA"]["lastDeltaViewsPerHour"], 500.0)
+        self.assertEqual(history["AAAAAAAAAAA"]["lastDeltaHours"], 2.0)
+
+    def test_delta_when_interval_at_least_one_hour(self):
         item = _mk("DDDDDDDDDDD", 1500, 10)
-        prev_updated = NOW - dt.timedelta(hours=2)
-        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        history = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(hours=2))}
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
         self.assertEqual(source, "delta")
         self.assertEqual(vph, 250.0)
         self.assertEqual(dv, 500)
         self.assertAlmostEqual(dh, 2.0, places=3)
         self.assertEqual(dvph, 250.0)
-        # 저장된 deltaViews / deltaHours 로 다시 계산해도 같은 값이어야 한다
-        self.assertEqual(dvph, round(dv / dh, 1))
+        # 정확히 1시간 간격도 delta 대상
+        history2 = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(hours=1))}
+        vph2, source2, dv2, dh2, dvph2 = fr.rising_metrics(item, NOW, history2)
+        self.assertEqual(source2, "delta")
+        self.assertEqual(dv2, 500)
+        self.assertEqual(dh2, 1.0)
+        self.assertEqual(dvph2, 500.0)
 
-    def test_rising_metrics_delta_zero_when_views_unchanged(self):
-        item = _mk("DDDDDDDDDDD", 1000, 10)
-        prev_updated = NOW - dt.timedelta(hours=1)
-        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
-        self.assertEqual(source, "delta")
-        self.assertEqual(vph, 0.0)
-        self.assertEqual(dv, 0)
-        self.assertEqual(dvph, 0.0)
-
-    def test_rising_metrics_falls_back_to_avg_for_new_video(self):
-        # 스냅샷에 없는 신규 영상 → views / (ageHours + 2) 폴백
-        item = _mk("NNNNNNNNNNN", 1000, 8)
-        prev_updated = NOW - dt.timedelta(hours=2)
-        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+    def test_approx_is_never_delta_and_keeps_anchor(self):
+        item = _mk("AAAAAAAAAAA", 1500, 10)
+        item["viewsApprox"] = True
+        history = {"AAAAAAAAAAA": _entry(1000, NOW - dt.timedelta(hours=2))}
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
         self.assertEqual(source, "avg")
-        self.assertEqual(vph, fr.views_per_hour(1000, NOW - dt.timedelta(hours=8), NOW))
         self.assertIsNone(dv)
         self.assertIsNone(dh)
         self.assertIsNone(dvph)
-
-    def test_rising_metrics_falls_back_when_interval_too_short(self):
-        # 0.25시간(15분) 미만 간격이면 delta 를 쓰지 않는다
-        item = _mk("DDDDDDDDDDD", 1500, 10)
-        prev_updated = NOW - dt.timedelta(minutes=10)
-        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
-        self.assertEqual(source, "avg")
-        self.assertIsNone(dv)
         self.assertEqual(vph, fr.views_per_hour(1500, NOW - dt.timedelta(hours=10), NOW))
+        # 근사 관측은 기준점을 덮어쓰지 않는다
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorViews"], 1000)
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorSeenAt"], fr.to_iso_utc(NOW - dt.timedelta(hours=2)))
+        # 다음 정확 관측은 근사 관측 전의 정확 기준점(1,000, 2시간 전)과 비교한다
+        exact = _mk("AAAAAAAAAAA", 1600, 10)
+        vph2, source2, dv2, dh2, dvph2 = fr.rising_metrics(exact, NOW, history)
+        self.assertEqual(source2, "delta")
+        self.assertEqual(dv2, 600)
+        self.assertEqual(dh2, 2.0)
+        self.assertEqual(vph2, 300.0)
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorViews"], 1600)
+        self.assertEqual(history["AAAAAAAAAAA"]["anchorSeenAt"], fr.to_iso_utc(NOW))
+        self.assertEqual(history["AAAAAAAAAAA"]["lastDeltaViewsPerHour"], 300.0)
+        self.assertEqual(history["AAAAAAAAAAA"]["lastDeltaHours"], 2.0)
 
-    def test_rising_metrics_falls_back_when_views_decreased(self):
-        # 조회수 보정 등으로 줄어든 경우 증가량이 음수가 되지 않게 평균 속도로 폴백
+    def test_approx_observation_does_not_create_anchor(self):
+        item = _mk("PPPPPPPPPPP", 5000, 10)
+        item["viewsApprox"] = True
+        history = {}
+        vph, source, *_ = fr.rising_metrics(item, NOW, history)
+        self.assertEqual(source, "avg")
+        self.assertNotIn("PPPPPPPPPPP", history)
+        # 이후 정확 관측이 와도 기준점이 없으므로 기준점만 저장하고 avg
+        exact = _mk("PPPPPPPPPPP", 5100, 10)
+        vph2, source2, *_ = fr.rising_metrics(exact, NOW, history)
+        self.assertEqual(source2, "avg")
+        self.assertEqual(history["PPPPPPPPPPP"]["anchorViews"], 5100)
+        self.assertEqual(history["PPPPPPPPPPP"]["anchorSeenAt"], fr.to_iso_utc(NOW))
+
+    def test_interval_under_one_hour_reuses_last_delta_and_keeps_anchor(self):
+        # 기준 관측은 30분 전이지만 직전 측정 delta(시간당 250.0, 2.0시간 간격)를 그대로 사용
+        history = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(minutes=30), 250.0, 2.0)}
+        item = _mk("DDDDDDDDDDD", 1100, 10)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
+        self.assertEqual(source, "delta")
+        self.assertEqual(vph, 250.0)
+        self.assertEqual(dvph, 250.0)
+        self.assertEqual(dh, 2.0)
+        self.assertEqual(dv, 500)  # round(250.0 * 2.0)
+        self.assertEqual(round(dv / dh, 1), dvph)
+        # 기준점은 옮기지 않는다
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorViews"], 1000)
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorSeenAt"], fr.to_iso_utc(NOW - dt.timedelta(minutes=30)))
+        self.assertEqual(history["DDDDDDDDDDD"]["lastDeltaViewsPerHour"], 250.0)
+        self.assertEqual(history["DDDDDDDDDDD"]["lastDeltaHours"], 2.0)
+
+    def test_interval_under_one_hour_without_previous_delta_uses_avg(self):
+        item = _mk("DDDDDDDDDDD", 1100, 10)
+        # 직전 delta 없음
+        history = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(minutes=30))}
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
+        self.assertEqual(source, "avg")
+        self.assertIsNone(dv)
+        self.assertEqual(vph, fr.views_per_hour(1100, NOW - dt.timedelta(hours=10), NOW))
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorViews"], 1000)
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorSeenAt"], fr.to_iso_utc(NOW - dt.timedelta(minutes=30)))
+        # lastDeltaHours < 1.0 도 재사용하지 않는다
+        history2 = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(minutes=30), 300.0, 0.5)}
+        vph2, source2, *_ = fr.rising_metrics(item, NOW, history2)
+        self.assertEqual(source2, "avg")
+        self.assertEqual(history2["DDDDDDDDDDD"]["anchorViews"], 1000)
+
+    def test_negative_delta_falls_back_to_avg_without_moving_anchor(self):
+        history = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(hours=2), 250.0, 2.0)}
         item = _mk("DDDDDDDDDDD", 900, 10)
-        prev_updated = NOW - dt.timedelta(hours=2)
-        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
         self.assertEqual(source, "avg")
         self.assertIsNone(dv)
+        self.assertIsNone(dh)
+        self.assertIsNone(dvph)
         self.assertGreater(vph, 0.0)
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorViews"], 1000)
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorSeenAt"], fr.to_iso_utc(NOW - dt.timedelta(hours=2)))
+        self.assertEqual(history["DDDDDDDDDDD"]["lastDeltaViewsPerHour"], 250.0)
 
-    def test_rising_metrics_without_prev_is_avg(self):
+    def test_zero_delta_is_valid_delta(self):
+        history = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(hours=1))}
         item = _mk("DDDDDDDDDDD", 1000, 10)
-        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, None, {})
-        self.assertEqual(source, "avg")
-        self.assertEqual(vph, fr.views_per_hour(1000, NOW - dt.timedelta(hours=10), NOW))
-        self.assertIsNone(dv)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, history)
+        self.assertEqual(source, "delta")
+        self.assertEqual(vph, 0.0)
+        self.assertEqual(dv, 0)
+        self.assertEqual(dh, 1.0)
+        self.assertEqual(history["DDDDDDDDDDD"]["anchorViews"], 1000)
 
-    def test_load_previous_snapshot_reads_updated_at_and_views(self):
-        import tempfile
-
-        doc = {
-            "updatedAt": fr.to_iso_utc(NOW - dt.timedelta(hours=2)),
-            "regions": {
-                "domestic": {
-                    "periods": {
-                        "daily": {"items": [{"videoId": "AAAAAAAAAAA", "views": 1200}, {"videoId": "BBBBBBBBBBB", "views": 300}]},
-                        "weekly": {"items": [{"videoId": "AAAAAAAAAAA", "views": 1100}]},  # 더 작은 값은 무시(max)
-                    }
-                },
-                "global": {"periods": {"daily": {"items": [{"videoId": "CCCCCCCCCCC", "views": 5000}]}}},
-            },
-        }
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "rankings.json"
-            path.write_text(json.dumps(doc), encoding="utf-8")
-            updated, views = fr.load_previous_snapshot(path)
-        self.assertEqual(fr.to_iso_utc(updated), doc["updatedAt"])
-        self.assertEqual(views, {"AAAAAAAAAAA": 1200, "BBBBBBBBBBB": 300, "CCCCCCCCCCC": 5000})
-
-    def test_load_previous_snapshot_missing_or_broken(self):
-        self.assertEqual(fr.load_previous_snapshot(None), (None, {}))
-        self.assertEqual(fr.load_previous_snapshot(Path("/nonexistent/rankings.json")), (None, {}))
+    def test_load_and_save_history_roundtrip_and_validation(self):
         import tempfile
 
         with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "rankings.json"
+            path = Path(d) / "history.json"
+            history = {
+                "AAAAAAAAAAA": _entry(1200, NOW - dt.timedelta(hours=2), 100.0, 2.0),
+                "BBBBBBBBBBB": _entry(300, NOW - dt.timedelta(hours=1)),
+            }
+            fr.save_history(path, history)
+            loaded = fr.load_history(path)
+            self.assertEqual(set(loaded), {"AAAAAAAAAAA", "BBBBBBBBBBB"})
+            self.assertEqual(loaded["AAAAAAAAAAA"]["anchorViews"], 1200)
+            self.assertEqual(loaded["AAAAAAAAAAA"]["lastDeltaViewsPerHour"], 100.0)
+            self.assertIsNone(loaded["BBBBBBBBBBB"]["lastDeltaViewsPerHour"])
+            self.assertIsNone(loaded["BBBBBBBBBBB"]["lastDeltaHours"])
+            # 깨진 파일 / 잘못된 항목은 무시
             path.write_text("{broken", encoding="utf-8")
-            self.assertEqual(fr.load_previous_snapshot(path), (None, {}))
+            self.assertEqual(fr.load_history(path), {})
+            path.write_text(json.dumps({
+                "AAAAAAAAAAA": {"anchorViews": 100, "anchorSeenAt": fr.to_iso_utc(NOW)},
+                "BAD00000000": {"anchorViews": "x", "anchorSeenAt": fr.to_iso_utc(NOW)},
+                "BAD00000001": {"anchorViews": 100, "anchorSeenAt": "not-a-date"},
+            }), encoding="utf-8")
+            loaded2 = fr.load_history(path)
+            self.assertEqual(set(loaded2), {"AAAAAAAAAAA"})
+            self.assertIsNone(loaded2["AAAAAAAAAAA"]["lastDeltaViewsPerHour"])
+        self.assertEqual(fr.load_history(None), {})
+        self.assertEqual(fr.load_history(Path("/nonexistent/history.json")), {})
 
-    def test_build_rankings_with_prev_snapshot_uses_delta_and_avg(self):
-        prev_updated = NOW - dt.timedelta(hours=2)
-        prev_views = {
-            "DDDDDDDDDDD": 1000,  # 1,000 → 20,000 (2시간) = 시간당 9,500 → 1위
-            "SSSSSSSSSSS": 500,   # 500 → 1,500 (2시간) = 시간당 500
-            "EEEEEEEEEEE": 4000,  # 4,000 → 4,000 변화 없음 = 0
-        }
+    def test_build_rankings_uses_history_and_saves_out_of_ranking_candidates(self):
+        # 국내 200개(일반 130 + 쇼츠 70), 국외 2개. top_per_type=10 이면 대부분 순위 밖 후보.
+        domestic_items = []
+        for i in range(130):
+            domestic_items.append(_mk(f"DR{i:09d}", 100_000 + i, 2))
+        for i in range(70):
+            domestic_items.append(_mk(f"DS{i:09d}", 90_000 + i, 2, is_short=True))
+        # 근사 조회수 후보도 섞어 둔다
+        approx = _mk("AP000000000", 500_000, 2)
+        approx["viewsApprox"] = True
+        domestic_items.append(approx)
         results = {
             "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
-                          "items": [
-                              _mk("DDDDDDDDDDD", 20_000, 10),
-                              _mk("NNNNNNNNNNN", 700, 4),  # 신규 영상 → 평균 700/(4+2)=116.7
-                              _mk("EEEEEEEEEEE", 4_000, 20),
-                              _mk("SSSSSSSSSSS", 1_500, 10, is_short=True),
-                          ]}],
+                          "items": domestic_items}],
             "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
-                        "items": [_mk("GGGGGGGGGGG", 10_000, 3)]}],
+                        "items": [_mk("GGGGGGGGGGG", 10_000, 3), _mk("GS000000000", 9_000, 3, is_short=True)]}],
         }
-        doc = fr.build_rankings(results, NOW, top_per_type=10, prev_updated_at=prev_updated, prev_views=prev_views)
+        history = {}
+        doc = fr.build_rankings(results, NOW, top_per_type=10, history=history)
         self.assertEqual(fr.validate_rankings(doc, min_items=1), [])
-        items = doc["regions"]["domestic"]["periods"]["daily"]["items"]
-        by_id = {x["videoId"]: x for x in items}
-        self.assertEqual(by_id["DDDDDDDDDDD"]["viewsPerHourSource"], "delta")
-        self.assertEqual(by_id["DDDDDDDDDDD"]["deltaViews"], 19_000)
-        self.assertEqual(by_id["DDDDDDDDDDD"]["deltaHours"], 2.0)
-        self.assertEqual(by_id["DDDDDDDDDDD"]["deltaViewsPerHour"], 9_500.0)
-        self.assertEqual(by_id["DDDDDDDDDDD"]["viewsPerHour"], 9_500.0)
-        self.assertEqual(by_id["SSSSSSSSSSS"]["viewsPerHourSource"], "delta")
-        self.assertEqual(by_id["SSSSSSSSSSS"]["viewsPerHour"], 500.0)
-        self.assertEqual(by_id["EEEEEEEEEEE"]["viewsPerHourSource"], "delta")
-        self.assertEqual(by_id["EEEEEEEEEEE"]["viewsPerHour"], 0.0)
-        self.assertEqual(by_id["EEEEEEEEEEE"]["deltaViews"], 0)
-        self.assertEqual(by_id["NNNNNNNNNNN"]["viewsPerHourSource"], "avg")
-        self.assertIsNone(by_id["NNNNNNNNNNN"]["deltaViews"])
-        self.assertEqual(by_id["NNNNNNNNNNN"]["viewsPerHour"], 116.7)
-        # 급상승순 정렬: delta 9,500 → 500 → 신규 avg 116.7 → delta 0
-        self.assertEqual([x["videoId"] for x in items], ["DDDDDDDDDDD", "SSSSSSSSSSS", "NNNNNNNNNNN", "EEEEEEEEEEE"])
-        # 국외: 스냅샷에 없음 → 전부 avg
-        g_items = doc["regions"]["global"]["periods"]["daily"]["items"]
-        self.assertTrue(all(x["viewsPerHourSource"] == "avg" for x in g_items))
+        selected = set()
+        for region in ("domestic", "global"):
+            for period in ("daily", "weekly", "monthly"):
+                selected.update(x["videoId"] for x in doc["regions"][region]["periods"][period]["items"])
+        out_of_ranking = "DR000000100"   # 일반 130개 중 하위권 → 상위 10 밖
+        self.assertNotIn(out_of_ranking, selected)
+        self.assertIn(out_of_ranking, history)
+        self.assertEqual(history[out_of_ranking]["anchorViews"], 100_100)
+        self.assertEqual(history[out_of_ranking]["anchorSeenAt"], fr.to_iso_utc(NOW))
+        self.assertIsNone(history[out_of_ranking]["lastDeltaViewsPerHour"])
+        self.assertIsNone(history[out_of_ranking]["lastDeltaHours"])
+        # 모든 순위 밖 정확 조회수 후보가 히스토리에 저장된다
+        self.assertIn("DR000000000", history)
+        self.assertIn("DS000000069", history)
+        self.assertIn("GGGGGGGGGGG", history)
+        self.assertEqual(len(history), 202)  # 국내 정확 200 + 국외 2 (근사 1개 제외)
+        # 근사 조회수는 히스토리에 anchor 를 만들지 않는다
+        self.assertNotIn("AP000000000", history)
+        # 첫 실행은 전부 avg (delta 0개)
+        for region in ("domestic", "global"):
+            for period in fr.PERIOD_HOURS:
+                for it in doc["regions"][region]["periods"][period]["items"]:
+                    self.assertEqual(it["viewsPerHourSource"], "avg")
+                    self.assertIsNone(it["deltaViews"])
+        # 근사 항목은 항상 avg
+        approx_items = [x for x in doc["regions"]["domestic"]["periods"]["daily"]["items"]
+                        if x["videoId"] == "AP000000000"]
+        self.assertEqual(len(approx_items), 1)
+        self.assertTrue(approx_items[0]["viewsApprox"])
+        self.assertEqual(approx_items[0]["viewsPerHourSource"], "avg")
 
-    def test_validate_rejects_delta_mismatch(self):
-        prev_updated = NOW - dt.timedelta(hours=2)
-        prev_views = {"DDDDDDDDDDD": 1000}
+        # 2시간 뒤 같은 후보들로 다시 만들면(순위 밖 후보 포함) 직전 기준점과 비교해 delta 계산
+        later = NOW + dt.timedelta(hours=2)
+        later_domestic = []
+        for i in range(130):
+            vid = f"DR{i:09d}"
+            jump = 500_000 if i == 100 else 2000   # DR000000100 은 급상승
+            it = _mk(vid, 100_000 + i + jump, 4)
+            it["publishedAt"] = fr.to_iso_utc(NOW - dt.timedelta(hours=2))
+            later_domestic.append(it)
+        for i in range(70):
+            vid = f"DS{i:09d}"
+            it = _mk(vid, 90_000 + i + 2000, 4, is_short=True)
+            it["publishedAt"] = fr.to_iso_utc(NOW - dt.timedelta(hours=2))
+            later_domestic.append(it)
+        approx2 = _mk("AP000000000", 600_000, 4)
+        approx2["viewsApprox"] = True
+        approx2["publishedAt"] = fr.to_iso_utc(NOW - dt.timedelta(hours=2))
+        later_domestic.append(approx2)
+        results2 = {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                          "items": later_domestic}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                        "items": [_mk("GGGGGGGGGGG", 11_000, 5)]}],
+        }
+        doc2 = fr.build_rankings(results2, later, top_per_type=10, history=history)
+        self.assertEqual(fr.validate_rankings(doc2, min_items=1), [])
+        items2 = doc2["regions"]["domestic"]["periods"]["weekly"]["items"]
+        by_id = {x["videoId"]: x for x in items2}
+        # 순위 밖이었던 후보도 이번엔 delta 로 계산된다 (기준점 100,100 → 600,100, 2시간 = 250,000.0)
+        self.assertEqual(by_id[out_of_ranking]["viewsPerHourSource"], "delta")
+        self.assertEqual(by_id[out_of_ranking]["deltaViews"], 500_000)
+        self.assertEqual(by_id[out_of_ranking]["deltaHours"], 2.0)
+        self.assertEqual(by_id[out_of_ranking]["viewsPerHour"], 250_000.0)
+        # 근사 항목은 계속 avg, anchor 없음
+        self.assertEqual(by_id["AP000000000"]["viewsPerHourSource"], "avg")
+        self.assertNotIn("AP000000000", history)
+        self.assertEqual(history[out_of_ranking]["anchorViews"], 600_100)
+        self.assertEqual(history[out_of_ranking]["lastDeltaViewsPerHour"], 250_000.0)
+        self.assertEqual(history[out_of_ranking]["lastDeltaHours"], 2.0)
+
+    def test_history_prunes_entries_older_than_35_days(self):
+        history = {
+            "OLD00000000": _entry(100, NOW - dt.timedelta(days=36)),
+            "EDGE0000000": _entry(100, NOW - dt.timedelta(days=35)),
+            "RECENT00000": _entry(100, NOW - dt.timedelta(days=34)),
+        }
+        removed = fr.prune_history(history, NOW, max_age_days=fr.HISTORY_MAX_AGE_DAYS)
+        self.assertEqual(removed, 1)
+        self.assertNotIn("OLD00000000", history)
+        self.assertIn("EDGE0000000", history)
+        self.assertIn("RECENT00000", history)
+
+        # build_rankings 실행 중에도 35일 초과 항목이 정리된다
+        results = {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                          "items": [_mk("NNNNNNNNNNN", 1000, 1)]}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                        "items": [_mk("GGGGGGGGGGG", 1000, 1)]}],
+        }
+        updated = {
+            "OLD00000000": _entry(100, NOW - dt.timedelta(days=36)),
+            "RECENT00000": _entry(100, NOW - dt.timedelta(days=34)),
+        }
+        fr.build_rankings(results, NOW, top_per_type=10, history=updated)
+        self.assertNotIn("OLD00000000", updated)
+        self.assertIn("RECENT00000", updated)
+        self.assertIn("NNNNNNNNNNN", updated)
+
+    def test_validate_rejects_approx_with_delta_and_short_delta_hours(self):
+        history = {"DDDDDDDDDDD": _entry(1000, NOW - dt.timedelta(hours=2))}
         results = {
             "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
                           "items": [_mk("DDDDDDDDDDD", 20_000, 10)]}],
             "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
                         "items": [_mk("GGGGGGGGGGG", 10_000, 3)]}],
         }
-        doc = fr.build_rankings(results, NOW, top_per_type=10, prev_updated_at=prev_updated, prev_views=prev_views)
+        doc = fr.build_rankings(results, NOW, top_per_type=10, history=history)
         self.assertEqual(fr.validate_rankings(doc, min_items=1), [])
+        delta_item = doc["regions"]["domestic"]["periods"]["daily"]["items"][0]
+        self.assertEqual(delta_item["viewsPerHourSource"], "delta")
+        self.assertEqual(delta_item["deltaHours"], 2.0)
+        self.assertEqual(delta_item["viewsPerHour"], 9500.0)
 
         bad_dv = json.loads(json.dumps(doc))
         bad_dv["regions"]["domestic"]["periods"]["daily"]["items"][0]["deltaViews"] = 1
         self.assertTrue(any("deltaViewsPerHour" in e for e in fr.validate_rankings(bad_dv, min_items=1)))
 
+        approx_delta = json.loads(json.dumps(doc))
+        approx_delta["regions"]["domestic"]["periods"]["daily"]["items"][0]["viewsApprox"] = True
+        errs = fr.validate_rankings(approx_delta, min_items=1)
+        self.assertTrue(any("viewsApprox" in e for e in errs), errs)
+
+        short_dh = json.loads(json.dumps(doc))
+        item = short_dh["regions"]["domestic"]["periods"]["daily"]["items"][0]
+        item["deltaHours"] = 0.5
+        item["deltaViews"] = 4750
+        item["deltaViewsPerHour"] = 9500.0
+        item["viewsPerHour"] = 9500.0
+        self.assertTrue(any("deltaHours" in e for e in fr.validate_rankings(short_dh, min_items=1)))
+
         bad_src = json.loads(json.dumps(doc))
         bad_src["regions"]["domestic"]["periods"]["daily"]["items"][0]["viewsPerHourSource"] = "weird"
         self.assertTrue(any("viewsPerHourSource" in e for e in fr.validate_rankings(bad_src, min_items=1)))
-
-        short_dh = json.loads(json.dumps(doc))
-        short_dh["regions"]["domestic"]["periods"]["daily"]["items"][0]["deltaHours"] = 0.1
-        self.assertTrue(any("deltaHours" in e for e in fr.validate_rankings(short_dh, min_items=1)))
 
         avg_with_delta = json.loads(json.dumps(doc))
         g = avg_with_delta["regions"]["global"]["periods"]["daily"]["items"][0]
@@ -486,10 +672,16 @@ class ChannelsConfigTest(unittest.TestCase):
         cats = Counter(c["category"] for c in domestic)
         # 음악(아이돌 뮤비) 비중은 15% 이하로 제한
         self.assertLessEqual(cats["음악"] / len(domestic), 0.15, f"music channels: {cats['음악']}/{len(domestic)}")
-        for cat in ("음악", "예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타"):
+        for cat in ("음악", "예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타", "여행"):
             self.assertIn(cat, cats)
         for cat in ("예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타"):
             self.assertGreaterEqual(cats[cat], 10, f"{cat}: {cats[cat]}")
+        # v0.4.0: 여행 카테고리 분리 (기존 먹방·일상에서 이동 + 여행 인기 채널 추가)
+        self.assertGreaterEqual(cats["여행"], 2, f"여행: {cats['여행']}")
+        travel_names = {c["name"] for c in domestic if c["category"] == "여행"}
+        self.assertIn("곽튜브", travel_names)
+        self.assertIn("원지의하루", travel_names)
+        self.assertIn("빠니보틀 Pani Bottle", travel_names)
         # 국내/국외 채널 ID 중복 없음
         global_ids = {c["id"] for c in doc["global"]}
         self.assertFalse(set(ids) & global_ids)
