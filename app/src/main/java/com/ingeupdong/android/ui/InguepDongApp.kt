@@ -257,7 +257,7 @@ private fun HeaderBar(
                 color = IngeupColors.Ink,
             )
             Text(
-                text = "유튜브 인기 급상승 랭킹",
+                text = "인기 급상승 랭킹",
                 fontSize = 11.sp,
                 color = IngeupColors.SubInk,
             )
@@ -633,7 +633,7 @@ private fun InfoDialog(
                             color = IngeupColors.Ink,
                         )
                         Text(
-                            text = "유튜브 인기 급상승 랭킹",
+                            text = "인기 급상승 랭킹",
                             fontSize = 12.sp,
                             color = IngeupColors.SubInk,
                         )

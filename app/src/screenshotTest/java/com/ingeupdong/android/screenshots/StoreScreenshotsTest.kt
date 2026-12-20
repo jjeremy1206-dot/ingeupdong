@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
@@ -143,15 +142,13 @@ class StoreScreenshotsTest {
         SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
     @Test
-    fun capture01_domesticDailyRankChange() {
+    fun capture01_domesticDailyTop() {
         setUpCoil()
         val state = baseState().copy(region = Region.DOMESTIC, period = Period.DAILY, videoType = VideoType.ALL)
         val items = selectRankings(document, Region.DOMESTIC, Period.DAILY, VideoType.ALL)
-        preloadThumbnails(items.drop(8))
+        preloadThumbnails(items)
         composeRule.setContent { IngeupDongTheme { InguepDongScreen(state = state, showAd = false) } }
-        composeRule.waitForIdle()
-        // 1~3위 아래로 내려 순위 변동 배지(▲/▼/NEW)가 보이는 구간을 보여 준다.
-        composeRule.onNode(verticalLazyList).performScrollToIndex(10)
+        // 스크롤하지 않은 맨 위 상태: 상단 국내|국외 · 기간/형식/카테고리 필터 · 정렬 · 1위부터 보여 준다.
         capture("01-domestic-daily.png")
     }
 

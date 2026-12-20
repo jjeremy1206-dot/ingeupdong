@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -30,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -118,6 +121,7 @@ fun RankChangeBadge(item: RankingItem, modifier: Modifier = Modifier) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RankingCard(
     rank: Int,
@@ -215,38 +219,40 @@ fun RankingCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                // 360dp 좁은 화면에서도 영상 길이·"쇼츠" 배지가 0폭으로 세로 꺾이지 않도록
+                // 각 항목을 한 줄(softWrap=false) 토큰으로 두고, 한 줄에 다 들어가지 않으면
+                // 자연스럽게 다음 줄로 흘려보낸다(FlowRow).
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
+                    CardMetaText(
                         text = formatViewsKr(item.views),
                         color = IngeupColors.Coral,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(
+                    CardMetaText(
                         text = "·",
                         color = IngeupColors.SubInk,
                         fontSize = 12.sp,
                     )
-                    Text(
+                    CardMetaText(
                         text = formatPublishedKr(item.publishedAt),
                         color = IngeupColors.SubInk,
                         fontSize = 12.sp,
-                        maxLines = 1,
                     )
                     if (item.isShort) {
-                        Text(text = "·", color = IngeupColors.SubInk, fontSize = 12.sp)
-                        Text(
+                        CardMetaText(text = "·", color = IngeupColors.SubInk, fontSize = 12.sp)
+                        CardMetaText(
                             text = "쇼츠",
                             color = IngeupColors.Coral,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     } else if (!durationLabel.isNullOrBlank()) {
-                        Text(text = "·", color = IngeupColors.SubInk, fontSize = 12.sp)
-                        Text(
+                        CardMetaText(text = "·", color = IngeupColors.SubInk, fontSize = 12.sp)
+                        CardMetaText(
                             text = durationLabel,
                             color = IngeupColors.SubInk,
                             fontSize = 12.sp,
@@ -274,6 +280,27 @@ fun RankingCard(
             }
         }
     }
+}
+
+/**
+ * 랭킹 카드 메타 줄의 토큰 텍스트.
+ * 어느 폭에서도 글자 단위 세로 꺾임이 생기지 않도록 한 줄로만 그린다(maxLines = 1, softWrap = false).
+ */
+@Composable
+private fun CardMetaText(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    fontWeight: FontWeight = FontWeight.Normal,
+) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 /** 슬림 필터 칩(높이 28dp) — 기간·영상 구분·카테고리 가로 스크롤용 */
