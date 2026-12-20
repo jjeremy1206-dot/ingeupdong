@@ -29,7 +29,7 @@ FEATURE_OUT = HERE / "feature-graphic-1024x500.png"
 
 FEATURE_W, FEATURE_H = 1024, 500
 TITLE = "인급동"
-SUBTITLE = "유튜브 인기 급상승 랭킹"
+SUBTITLE = "인기 급상승 랭킹"
 TAGLINE = "국내·국외 · 일간·주간·월간 · 일반·쇼츠 한눈에"
 
 

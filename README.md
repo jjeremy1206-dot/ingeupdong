@@ -1,4 +1,4 @@
-# 인급동 (Ingeupdong) v0.6.1
+# 인급동 (Ingeupdong) v0.6.2
 
 유튜브 인기 급상승(인급동) 영상을 **국내 | 국외**, **주간 | 월간 | 일간**, **전체 | 일반 영상 | 쇼츠**, **카테고리**로 나눠
 **급상승순(직전 기준 관측 대비 시간당 조회수 증가량)** 또는 **조회수순**으로 보여 주는 안드로이드 앱입니다.
@@ -7,17 +7,21 @@
 - 패키지명: `com.ingeupdong.android`
 - 앱 표시 이름: `인급동`
 - `minSdk` 26 / `compileSdk`·`targetSdk` 36
-- `versionCode` 7 / `versionName` `0.6.1`
-- 배포 파일 (GitHub Release **`v0.6.1`** 자산, 둘 다 업로드 키 `CN=Ingeupdong` 서명):
-  - [`ingeupdong-v0.6.1.apk`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.1/ingeupdong-v0.6.1.apk) — 직접 설치용 (로컬 사본 `downloads/ingeupdong-v0.6.1.apk`)
-  - [`ingeupdong-v0.6.1.aab`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.1/ingeupdong-v0.6.1.aab) — Play Console 업로드용 (로컬 사본 `downloads/ingeupdong-v0.6.1.aab`)
-  - Release 페이지: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.1
+- `versionCode` 8 / `versionName` `0.6.2`
+- 배포 파일 (GitHub Release **`v0.6.2`** 자산, 둘 다 업로드 키 `CN=Ingeupdong` 서명):
+  - [`ingeupdong-v0.6.2.apk`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.2/ingeupdong-v0.6.2.apk) — 직접 설치용 (로컬 사본 `downloads/ingeupdong-v0.6.2.apk`)
+  - [`ingeupdong-v0.6.2.aab`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.2/ingeupdong-v0.6.2.aab) — Play Console 업로드용 (로컬 사본 `downloads/ingeupdong-v0.6.2.aab`)
+  - Release 페이지: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.2
 - 개인정보처리방침: https://jjeremy1206-dot.github.io/ingeupdong/privacy.html (`public/privacy.html` → `gh-pages` 루트)
-- 광고: 화면 최하단 Google AdMob 띠 배너(`play-services-ads 23.6.0`) — 실 ID 전까지는 Google 공식 테스트 ID
+- 광고: 화면 최하단 Google AdMob 띠 배너(`play-services-ads 23.6.0`) — v0.6.2부터 실 AdMob ID 적용 (앱 ID `ca-app-pub-4102758359140001~3792896888` · 배너 단위 ID `ca-app-pub-4102758359140001/6794464749`, git 제외 `local.properties` 에서 주입)
 - 스토어 등록 자료: `store/store-listing-ko.md`, `store/icon-512.png`, `store/feature-graphic-1024x500.png`, `store/screenshots/` 6장
 
-## 기능 (v0.6.1)
+## 기능 (v0.6.2)
 
+- **실 AdMob 광고 전환 · 피처 그래픽 부제목 통일(v0.6.2)**:
+  - `local.properties` 의 `ADMOB_APP_ID`·`ADMOB_BANNER_ID` 에 실 AdMob ID(앱 `ca-app-pub-4102758359140001~3792896888`, 배너 `ca-app-pub-4102758359140001/6794464749`)를 넣어 릴리스 AAB/APK 에 적용했습니다. 빌드된 AAB·APK 의 `com.google.android.gms.ads.APPLICATION_ID` 메타데이터가 실 ID이고 테스트 ID가 아닌 것을 확인했습니다(`BuildConfig.ADMOB_APP_ID`·`ADMOB_BANNER_ID` 도 실 ID). `app-ads.txt`(https://jjeremy1206-dot.github.io/app-ads.txt)는 HTTP 200 · `pub-4102758359140001` 포함을 재확인했습니다.
+  - `store/make_store_graphics.py` 의 `SUBTITLE` 을 `유튜브 인기 급상승 랭킹` → `인기 급상승 랭킹`으로 수정해 `store/feature-graphic-1024x500.png`(1024×500 PNG)를 재생성했습니다.
+  - 정보 다이얼로그 스토어 스크린샷 `06-info-dialog.png` 도 `인급동 v0.6.2` 표기에 맞춰 다시 캡처했습니다.
 - **마무리 폴리싱(v0.6.1)**:
   - **앱 부제목 통일**: 헤더와 정보 다이얼로그의 부제목을 스토어 이름과 맞춰 `인기 급상승 랭킹`으로 변경했습니다(기존 `유튜브 인기 급상승 랭킹`). 데이터 출처 표시(`데이터 기준: YouTube 공개 채널 RSS·채널 페이지에서 수집한 실제 조회수`)와 비공식 고지는 그대로 유지합니다.
   - **360dp 좁은 화면 카드 레이아웃 수정**: 360dp 폭에서 카드의 `조회수 · 업로드 시각 · 영상 길이` 메타 줄이 한 줄에 다 들어가지 않아 영상 길이 텍스트(`12:34` 등)가 0폭으로 세로 꺾이던 문제를 `ui/components/RankingCard.kt`에서 `FlowRow`(`ExperimentalLayoutApi`)로 바꿔 해결했습니다. 각 항목은 `maxLines = 1, softWrap = false` 토큰(`CardMetaText`)으로 두어 찌그러지지 않게 하고, 폭이 모자라면 자연스럽게 다음 줄로 흐릅니다. 360dp(1080×1920@480dpi) JVM 렌더로 세로 꺾임이 사라진 것을 확인했습니다(임시 확인 파일은 커밋하지 않음).
@@ -262,26 +266,26 @@ cd /workspace/ingeupdong-android
 
 # 릴리스 서명 빌드 (local.properties 에 RELEASE_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD 가 있으면 release 서명)
 ./gradlew --no-daemon bundleRelease assembleRelease
-cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.6.1.aab
-cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.6.1.apk
+cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.6.2.aab
+cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.6.2.apk
 
 # 서명 검증 (APK: apksigner, AAB: jarsigner/keytool — 둘 다 CN=Ingeupdong, SHA-256 3A:F5:33:5C:…:56:D9)
-$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.6.1.apk
-$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.6.1.aab
+$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.6.2.apk
+$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.6.2.aab
 
 # 스토어 스크린샷 재생성 (JVM 렌더, 에뮬레이터 불필요 → store/screenshots/*.png)
 ./gradlew --no-daemon testDebugUnitTest --tests "com.ingeupdong.android.screenshots.StoreScreenshotsTest" -PscreenshotTests
 ```
 
-- **GitHub Release `v0.6.1`**: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.1 — 자산 `ingeupdong-v0.6.1.apk` + `ingeupdong-v0.6.1.aab` 둘 다 업로드(비인증 다운로드 링크 HTTP 200 확인). `v0.6.0` 릴리스도 APK+AAB, `v0.5.0` 이전 릴리스는 APK만 있습니다.
-- **릴리스 검증(v0.6.1)**: `versionCode 7`(> 6) · `versionName 0.6.1` · `compileSdk`·`targetSdk` 36 · APK(v2 서명)와 AAB 서명 인증서 CN `Ingeupdong` / SHA-256 `3af5335cd4e22f76cd03475f6f47a76489714caac87e93cafbc96ab7f70356d9` 동일 · 내부 `lib/*/libandroidx.graphics.path.so` 4개(arm64-v8a·armeabi-v7a·x86·x86_64)이고 APK에서 `zipalign -c -P 16 -v 4` 통과(16KB 페이지 정렬 경고 없음) · AAB/APK 내장 `assets/rankings.json` = `public/rankings.json`.
+- **GitHub Release `v0.6.2`**: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.2 — 자산 `ingeupdong-v0.6.2.apk` + `ingeupdong-v0.6.2.aab` 둘 다 업로드(비인증 다운로드 링크 HTTP 200 확인). `v0.6.0` 이후 릴리스는 APK+AAB, `v0.5.0` 이전 릴리스는 APK만 있습니다.
+- **릴리스 검증(v0.6.2)**: `versionCode 8`(> 7) · `versionName 0.6.2` · `compileSdk`·`targetSdk` 36 · APK(v2 서명)와 AAB 서명 인증서 CN `Ingeupdong` / SHA-256 `3af5335cd4e22f76cd03475f6f47a76489714caac87e93cafbc96ab7f70356d9` 동일 · AAB·APK 매니페스트 `com.google.android.gms.ads.APPLICATION_ID` = `ca-app-pub-4102758359140001~3792896888`(테스트 ID 아님) · 내부 `lib/*/libandroidx.graphics.path.so` 4개(arm64-v8a·armeabi-v7a·x86·x86_64)이고 APK에서 `zipalign -c -P 16 -v 4` 통과(16KB 페이지 정렬 경고 없음) · AAB/APK 내장 `assets/rankings.json` = `public/rankings.json`.
 
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
 - Android 단위 테스트 54개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `StaleDataBannerTest`(오래된 데이터 배너: 11h59m·11h59m59s 미표시, 정확히 12h00m 이상 표시, 누락(null·빈 값)·파싱 실패·미래 시각 미표시, `M월 d일 HH:mm` KST 24시간제 포맷·연도 경계·오프셋 입력), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
 - 수집기 테스트: `collector/test_fetch_rankings.py` (총 37개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
 
-## 스토어 스크린샷 (`store/screenshots/`, v0.6.1)
+## 스토어 스크린샷 (`store/screenshots/`, v0.6.2)
 
 Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace/.toolchain/sdk`에는 **에뮬레이터·시스템 이미지가 없고 `/dev/kvm`도 없어** 실기기/에뮬레이터 실행 캡처가 불가능하므로, 실제 앱 화면(`InguepDongScreen` 컴포저블 — `InguepDongApp` 과 같은 화면)을 **JVM Compose 렌더러(Robolectric 4.18.1 네이티브 그래픽 + Roborazzi 1.49.0)** 로 그대로 렌더해 캡처했습니다(가짜 목업 아님).
 
@@ -299,9 +303,9 @@ Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace
 | `03-shorts-filter.png` | 국내 · 일간 · 쇼츠 | `쇼츠` 필터 (쇼츠 60개) |
 | `04-category-filter.png` | 국내 · 일간 · 게임 | 카테고리 필터 `게임` 선택 (8개) |
 | `05-interest-category-notify.png` | 정보 다이얼로그 · 관심 카테고리 알림 | 카테고리별 알림 토글 (음악·게임 등 켜짐) |
-| `06-info-dialog.png` | 정보 다이얼로그 | 인급동 v0.6.1(부제목 `인기 급상승 랭킹`), 데이터 갱신 시각, 수집 채널, 데이터 기준 |
+| `06-info-dialog.png` | 정보 다이얼로그 | 인급동 v0.6.2(부제목 `인기 급상승 랭킹`), 데이터 갱신 시각, 수집 채널, 데이터 기준 |
 
-- v0.6.1에서 6장 전체를 부제목 `인기 급상승 랭킹` 변경에 맞춰 다시 캡처했고, `01-domestic-daily.png`는 상단 필터와 1위부터 보이는 맨 위 상태로 새로 구성했습니다.
+- v0.6.1에서 6장 전체를 부제목 `인기 급상승 랭킹` 변경에 맞춰 다시 캡처했고, `01-domestic-daily.png`는 상단 필터와 1위부터 보이는 맨 위 상태로 새로 구성했습니다. v0.6.2에서는 버전 표기가 바뀐 `06-info-dialog.png`만 다시 캡처했습니다(`인급동 v0.6.2`).
 - 국내 일간 수집본에는 `여행` 카테고리 항목이 없어(주간·월간 각 1개) 카테고리 필터 화면은 항목이 충분한 `게임`(8개)으로 캡처했습니다.
 
 ## 알려진 한계
@@ -312,4 +316,4 @@ Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace
 - `delta` 기반 `viewsPerHour`는 기준 관측과의 간격이 최소 1시간 이상일 때만 새로 계산하며, 간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 사용합니다. 두 관측 사이 조회수가 그대로인 정확 조회수 영상은 `viewsPerHour = 0.0` 으로 계산되어 목록 아래로 내려갑니다.
 - 새 1위 알림은 기기에서 직접 `WorkManager` 주기 작업(6시간, 네트워크 연결 시)으로 확인하는 로컬 알림입니다. 서버 푸시(FCM)나 exact alarm 을 쓰지 않으므로 실제 알림 시각은 시스템 배터리 최적화에 따라 몇 시간 늦어질 수 있습니다.
 - GitHub Actions의 예약 실행은 GitHub 사정으로 몇 분~수십 분 지연될 수 있습니다.
-- 광고는 현재 Google 공식 테스트 ID로 빌드되어 테스트 광고만 표시됩니다. 실제 수익을 내려면 `local.properties` 에 AdMob 실 ID를 넣고 다시 빌드해야 합니다.
+- 광고는 v0.6.2부터 실 AdMob ID(`ca-app-pub-4102758359140001~3792896888` / `ca-app-pub-4102758359140001/6794464749`)로 빌드되어 실제 광고가 게재됩니다. `local.properties` 에 AdMob ID가 없으면 빌드는 Google 공식 테스트 ID로 폴백해 테스트 광고만 표시됩니다. 실제 광고 게재·수익은 AdMob 계정 측 상태(앱 검토·광고 단위 활성화)에 따릅니다.
