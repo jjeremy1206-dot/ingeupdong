@@ -252,6 +252,17 @@ class RankingLogicTest(unittest.TestCase):
         self.assertEqual(vph, sorted(vph, reverse=True))
         self.assertTrue(all(v > 0 for v in vph))
 
+    def test_default_top_per_type_is_200(self):
+        self.assertEqual(fr.TOP_PER_TYPE, 200)
+        items = []
+        for i in range(230):
+            items.append(_mk(f"R{i:010d}", 1000 + i, 2))
+            items.append(_mk(f"S{i:010d}", 2000 + i, 2, is_short=True))
+        out = fr.select_period(items, NOW, 48)
+        self.assertEqual(len(out), 400)
+        self.assertEqual(sum(1 for x in out if x["isShort"]), 200)
+        self.assertEqual(sum(1 for x in out if not x["isShort"]), 200)
+
     def test_select_period_prefers_rising_over_total_views(self):
         items = [
             _mk("HHHHHHHHHHH", 1_000_000, 40),  # 오래됐지만 총 조회수는 높음: 1,000,000/42 = 23,809.5
@@ -272,7 +283,7 @@ class RankingLogicTest(unittest.TestCase):
                         "items": [_mk(f"GY{i:09d}", 10_000 - i, 1) for i in range(35)] +
                                  [_mk(f"GS{i:09d}", 9_000 - i, 1, is_short=True) for i in range(35)]}],
         }
-        doc = fr.build_rankings(results, NOW, top_per_type=60)
+        doc = fr.build_rankings(results, NOW, top_per_type=200)
         self.assertEqual(fr.validate_rankings(doc, min_items=30), [])
         summary = fr.summarize(doc)
         self.assertEqual(summary["domestic"]["daily"]["total"], 70)
@@ -305,6 +316,20 @@ class RankingLogicTest(unittest.TestCase):
         mismatch["regions"]["domestic"]["periods"]["daily"]["items"][0]["viewsPerHour"] = 999_999.0
         errs_mismatch = fr.validate_rankings(mismatch, min_items=30)
         self.assertTrue(any("expected" in e for e in errs_mismatch))
+
+    def test_validate_rankings_rejects_more_than_top_per_type(self):
+        results = {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                          "items": [_mk(f"R{i:010d}", 10_000 + i, 1) for i in range(201)] +
+                                   [_mk(f"S{i:010d}", 9_000 + i, 1, is_short=True) for i in range(201)]}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                        "items": [_mk(f"G{i:010d}", 10_000 + i, 1) for i in range(35)]}],
+        }
+        doc = fr.build_rankings(results, NOW, top_per_type=201)
+        errs = fr.validate_rankings(doc, min_items=30, max_per_type=200)
+        self.assertTrue(any("regular items (> 200 per type)" in e for e in errs))
+        self.assertTrue(any("shorts items (> 200 per type)" in e for e in errs))
+        self.assertEqual(fr.validate_rankings(doc, min_items=30, max_per_type=201), [])
 
 
 def _entry(anchor_views: int, anchor_seen_at: dt.datetime, last_vph=None, last_hours=None) -> dict:

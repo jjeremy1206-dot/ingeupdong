@@ -33,6 +33,7 @@
   - 분야별 국내 채널(2026-12-21 기준): 예능·토크 327 · 이슈·정보 599 · 먹방·일상 724 · 여행 145 · 게임 275 · 스포츠·기타 295 · **음악 318(전체의 10.1%)** · IT·과학 268 · 영화 107 · 드라마 42 · 키즈 62.
   - 채널 선정: 공개 한국 유튜브 랭킹·크리에이터 목록(toptube365·channelmoa·noxinfluencer 등)과 YouTube 공개 채널·영상 검색으로 후보를 모은 뒤, 채널 RSS로 실제 `UC…` ID·채널명과 **최근 30일 내 업로드**를 확인한 활성 채널만 추가했습니다(구독자 5만 이상 + 직캠·반려동물·요청 채널 소수 보강, 외국 전용 채널 제외). 기존·신규 ID·이름 중복 0.
   - 수집 시간: `python3 collector/fetch_rankings.py --workers 10` 전체 실행 **189초**(국내 3162/3162곳 179.0초 · 국외 169/169곳 9.0초, 2026-12-21 00:37 KST 실행). 워크플로 기본 `--workers 6` 도 GitHub Actions(6시간 주기, timeout 20분) 한도 안에서 충분합니다.
+  - **랭킹 상한 확대(2026-12-21)**: 기간별 형식당 60위(120개) → **형식당 200위(일반 200 + 쇼츠 200 = 기간별 400개)**. `collector/fetch_rankings.py --workers 10` 재수집 기준 `rankings.json` 1,873,824 bytes(gzip 386,699 bytes), `updatedAt` `2026-12-20T15:49:58Z`, `collector/history.json` 37,517항목. 앱 버전은 v0.6.3 그대로(서버 데이터만 갱신).
 - **채널 대폭 확장(v0.6.3)**:
   - **국내 120곳 → 348곳(+228곳)**, 국외 169곳 유지 — 총 **517곳**.
   - 필수 추가: **안녕하세요원이입니다잘부탁드립니다**(`UCWpY0eSJtyO-qNAPbKFRSSg`, `@helloiamwoninicetomeetyou`, 카테고리 `예능·토크`).
@@ -83,7 +84,7 @@
 - 정보 다이얼로그(우측 상단 ⓘ 또는 목록 하단 탭): 갱신 시각(KST), 수집 채널 수, 데이터 기준(기간·정렬 공식 안내), **알림(새 1위 알림·관심 카테고리 알림)**, 원격 피드 주소, 광고·개인정보 안내와 **개인정보처리방침 열기** 버튼, 새로고침 버튼
 - **정확 조회수만 증가량 계산(v0.4.0)**: 근사 조회수(`viewsApprox: true`, 채널 동영상 탭의 반올림 표시값)는 증가량 계산에서 **완전 제외**합니다.
   현재 관측이나 기준 관측 중 하나라도 근사치면 `viewsPerHourSource = "avg"`, `deltaViews/deltaHours/deltaViewsPerHour = null` 이며, 근사 관측은 `collector/history.json` 의 기준점(anchor)을 절대 덮어쓰지 않습니다.
-- **전체 후보 히스토리 + 최소 1시간 간격(v0.4.0)**: `collector/history.json` 에 순위 120개로 자르기 **전** 전체 후보(정확 조회수)의 기준 관측을 `videoId` 별로 저장합니다
+- **전체 후보 히스토리 + 최소 1시간 간격(v0.4.0)**: `collector/history.json` 에 순위 400개(형식당 200개)로 자르기 **전** 전체 후보(정확 조회수)의 기준 관측을 `videoId` 별로 저장합니다
   (`{ "<videoId>": { "anchorViews", "anchorSeenAt", "lastDeltaViewsPerHour", "lastDeltaHours" } }`, 35일 넘게 갱신되지 않은 항목은 삭제).
   경과 시간이 **1시간 이상(`>= 1.0`)** 이면 `round((views - anchorViews) / 경과 시간, 1)` 로 계산하고 기준점을 현재 관측으로 옮깁니다(증가량이 음수면 `avg` 폴백, 기준점 유지).
   **1시간 미만**이면 새로 계산하지 않고 직전에 측정한 증가 속도(`lastDeltaViewsPerHour`·`lastDeltaHours`, `lastDeltaHours >= 1.0`)를 그대로 쓰며 기준점은 옮기지 않습니다.
@@ -130,11 +131,11 @@ ingeupdong-android/
 │   └── res/ (아이콘·테마·문자열, ic_stat_new_top.xml=알림 아이콘)
 ├── collector/
 │   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
-│   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 120개로 자르기 전, 35일 만료)
+│   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 400개=형식당 200개로 자르기 전, 35일 만료)
 │   ├── channels.json                      # 수집 대상 채널 목록 (국내 3162 · 국외 169)
 │   ├── category_rules.py                  # 영상 단위 카테고리 보정 규칙표 (보수적, categorySource=rule)
 │   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta·순위변동 근거 검증 CLI
-│   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (37개)
+│   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (39개)
 │   └── discover.py                        # 채널 ID 찾기 보조 스크립트
 ├── public/rankings.json                   # 원격 피드(GitHub Pages) 배포용 사본
 ├── public/privacy.html                    # 한국어 개인정보처리방침 (gh-pages 루트로 배포)
@@ -179,9 +180,9 @@ python3 -m unittest collector/test_fetch_rankings.py -v
    - **정확 조회수 + 기준점 있음, 경과 시간 >= 1시간**: `deltaViews = views - anchorViews`, `deltaHours = 경과 시간(시간)`, `viewsPerHour = round(deltaViews / deltaHours, 1)`, `viewsPerHourSource = "delta"`.
      계산에 성공하면(증가량 >= 0) 기준점을 현재 관측으로 옮기고 `lastDeltaViewsPerHour`·`lastDeltaHours` 를 갱신합니다. 증가량이 음수(조회수 보정)면 `avg` 로 폴백하고 기준점은 그대로 둡니다.
    - **경과 시간 < 1시간**: 새로 계산하지 않고 직전에 측정한 `lastDeltaViewsPerHour`·`lastDeltaHours`(`lastDeltaHours >= 1.0`)를 그대로 사용합니다(`viewsPerHourSource = "delta"`, `deltaViews` 는 `round(deltaViews/deltaHours,1)` 가 일치하도록 복원). 직전 delta 가 없거나 `lastDeltaHours < 1.0` 이면 `avg`. **기준점은 옮기지 않습니다.**
-   - `collector/history.json` 은 순위 120개로 자르기 전 **전체 후보**(월간 창 이내, 같은 videoId 는 정확 조회수·최대 조회수 우선)로 갱신되고, 기준 관측이 **35일 초과**로 오래된 항목은 삭제됩니다.
-5. 국내/국외 × 기간마다 **일반 영상 상위 60개 + 쇼츠 상위 60개**(총 120개)를 급상승순(`viewsPerHour` 내림차순, 동률이면 `views`·`videoId` 순)으로 합쳐 저장합니다.
-   앱에서 `일반 영상`/`쇼츠` 필터를 고르면 각각 60개씩, 화면 순서대로 1, 2, 3… 순위가 매겨지며,
+   - `collector/history.json` 은 순위 400개(형식당 200개)로 자르기 전 **전체 후보**(월간 창 이내, 같은 videoId 는 정확 조회수·최대 조회수 우선)로 갱신되고, 기준 관측이 **35일 초과**로 오래된 항목은 삭제됩니다.
+5. 국내/국외 × 기간마다 **일반 영상 상위 200개 + 쇼츠 상위 200개**(총 400개)를 급상승순(`viewsPerHour` 내림차순, 동률이면 `views`·`videoId` 순)으로 합쳐 저장합니다.
+   앱에서 `일반 영상`/`쇼츠` 필터를 고르면 각각 200개씩, 화면 순서대로 1, 2, 3… 순위가 매겨지며,
    `조회수순`으로 바꾸면 함께 저장된 `views`로 다시 정렬합니다.
 
 ### 채널 구성 (2026-12-21 기준)
@@ -195,7 +196,7 @@ python3 -m unittest collector/test_fetch_rankings.py -v
   - v0.1.0에서 국내 음악(아이돌 뮤비) 채널이 45곳(38%)으로 쏠려 있던 것을 13곳(11%)으로 줄이고,
     채널십오야·뜬뜬·TEO·빠더너스·크크조이(Joy), 사피엔스 스튜디오·보다 BODA·김작가 TV·KBS/EBS 다큐, 곽튜브·원지의하루·우정잉·만개의레시피,
     동수칸TV·랄로·강지·PAKA, SPOTV·MBC Sports+·KBS N SPORTS·스포타임 등 다양한 인기 채널을 보강했습니다.
-  - 결과(2026-12-20 23:59 KST 수집 기준, 국내 120개) 국내 주간 음악은 27개(22.5%), 월간 30개(25%), 일간 18개(15%)입니다.
+  - 결과(2026-12-21 00:49 KST 수집 기준, 국내 400개) 국내 주간 음악은 34개(8.5%), 월간 48개(12.0%), 일간 23개(5.8%)입니다.
 - **국외 169곳**: 기존 구성 유지 (스포츠·뉴스·게임·코미디·크리에이터·테크 등)
 
 ### `collector/history.json` (전체 후보 기준 관측 히스토리)
@@ -211,7 +212,7 @@ python3 -m unittest collector/test_fetch_rankings.py -v
 }
 ```
 
-- 순위 120개로 자르기 전의 전체 후보를 videoId 별로 저장합니다. `viewsApprox: true` 관측은 기준점을 만들거나 덮어쓰지 않습니다.
+- 순위 400개(형식당 200개)로 자르기 전의 전체 후보를 videoId 별로 저장합니다. `viewsApprox: true` 관측은 기준점을 만들거나 덮어쓰지 않습니다.
 - 기준 관측이 35일 넘게 지난 항목은 `fetch_rankings.py` 실행 시 삭제됩니다.
 
 ### `rankings.json` 스키마 (schemaVersion 1)
@@ -309,7 +310,7 @@ $JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
 - Android 단위 테스트 72개(변형별): `FormattersTest`, `YoutubeLinksTest`(영상 주소 + v0.6.3 검색 주소 인코딩), `RankingSearchTest`(v0.6.3 검색: 공백 제거·대소문자 무시, 제목·채널명 일치, 전체 지역/기간/일반·쇼츠 검색과 videoId 중복 정리, 순위/구분 뱃지 문구, 정렬, 빈 검색어·문서 없음, 번들 데이터 원이 채널 검색), `AppViewModelSearchTest`(v0.6.3 검색 상태 전이·전체 문서 검색 결과), `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `StaleDataBannerTest`(오래된 데이터 배너: 11h59m·11h59m59s 미표시, 정확히 12h00m 이상 표시, 누락(null·빈 값)·파싱 실패·미래 시각 미표시, `M월 d일 HH:mm` KST 24시간제 포맷·연도 경계·오프셋 입력), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
-- 수집기 테스트: `collector/test_fetch_rankings.py` (총 37개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
+- 수집기 테스트: `collector/test_fetch_rankings.py` (총 39개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
 
 ## 스토어 스크린샷 (`store/screenshots/`, v0.6.2)
 
@@ -326,7 +327,7 @@ Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace
 | --- | --- | --- |
 | `01-domestic-daily.png` | 국내 · 일간 · 전체 | 스크롤하지 않은 맨 위 화면 — 상단 `국내|국외` · 기간/영상/카테고리 필터 · 정렬 토글과 국내 일간 1~3위 |
 | `02-global-daily.png` | 국외 · 일간 · 전체 | 국외 일간 1~3위 (급상승순) |
-| `03-shorts-filter.png` | 국내 · 일간 · 쇼츠 | `쇼츠` 필터 (쇼츠 60개) |
+| `03-shorts-filter.png` | 국내 · 일간 · 쇼츠 | `쇼츠` 필터 적용 |
 | `04-category-filter.png` | 국내 · 일간 · 게임 | 카테고리 필터 `게임` 선택 (8개) |
 | `05-interest-category-notify.png` | 정보 다이얼로그 · 관심 카테고리 알림 | 카테고리별 알림 토글 (음악·게임 등 켜짐) |
 | `06-info-dialog.png` | 정보 다이얼로그 | 인급동 v0.6.2(부제목 `인기 급상승 랭킹`), 데이터 갱신 시각, 수집 채널, 데이터 기준 |

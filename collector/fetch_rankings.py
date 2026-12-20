@@ -61,7 +61,7 @@ PERIOD_LABELS = {"daily": "일간", "weekly": "주간", "monthly": "월간"}
 REGION_LABELS = {"domestic": "국내", "global": "국외"}
 
 # 랭킹 리스트 크기: 영상 유형별 상위 N 개를 합쳐 조회수 순으로 정렬
-TOP_PER_TYPE = 60
+TOP_PER_TYPE = 200
 
 # 기준 관측(anchor)과 현재 관측 사이의 최소 간격(시간).
 # 간격이 이보다 짧으면 새로 계산하지 않고 직전에 측정한 증가 속도를 재사용한다.
@@ -667,7 +667,7 @@ def apply_history(
     history: Dict[str, Dict[str, Any]],
     max_age_days: float = HISTORY_MAX_AGE_DAYS,
 ) -> Dict[str, Tuple[float, str, Optional[int], Optional[float], Optional[float]]]:
-    """순위 120개로 자르기 전 전체 후보에 대해 history 기준점을 갱신하고 videoId별 지표를 돌려준다.
+    """순위 400개(형식당 200개)로 자르기 전 전체 후보에 대해 history 기준점을 갱신하고 videoId별 지표를 돌려준다.
 
     후보는 수집된 모든 채널 결과 중 가장 넓은 기간 창(월간 30일, 미래 2시간 허용) 안의 항목이다.
     같은 videoId 가 여러 번 보이면 정확 조회수 관측을 우선하고, 같은 종류면 더 큰 조회수를 쓴다.
@@ -924,7 +924,9 @@ def build_rankings(
     }
 
 
-def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
+def validate_rankings(
+    doc: Dict[str, Any], min_items: int = 30, max_per_type: int = TOP_PER_TYPE
+) -> List[str]:
     errors: List[str] = []
     if doc.get("schemaVersion") != SCHEMA_VERSION:
         errors.append("schemaVersion mismatch")
@@ -949,6 +951,16 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
             items = p.get("items") or []
             if len(items) < min_items:
                 errors.append(f"{region}.{period}: only {len(items)} items (< {min_items})")
+            regular_count = sum(1 for it in items if not it.get("isShort"))
+            shorts_count = len(items) - regular_count
+            if regular_count > max_per_type:
+                errors.append(
+                    f"{region}.{period}: {regular_count} regular items (> {max_per_type} per type)"
+                )
+            if shorts_count > max_per_type:
+                errors.append(
+                    f"{region}.{period}: {shorts_count} shorts items (> {max_per_type} per type)"
+                )
             prev_vph = None
             seen = set()
             for i, it in enumerate(items, start=1):
