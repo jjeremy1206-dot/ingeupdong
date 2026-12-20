@@ -36,4 +36,27 @@ class YoutubeLinksTest {
             youtubeUrlFor(item("abcdefghijk", true, "")),
         )
     }
+
+    @Test
+    fun youtubeSearchUrl_trimsAndUrlEncodesKorean() {
+        assertEquals(
+            "https://www.youtube.com/results?search_query=%EC%9B%90%EC%9D%B4%20%EC%9E%98%EB%B6%80%ED%83%81",
+            youtubeSearchUrl("  원이 잘부탁  "),
+        )
+    }
+
+    @Test
+    fun youtubeSearchUrl_encodesSpecialCharactersAndSpacesAsPercent20() {
+        assertEquals(
+            "https://www.youtube.com/results?search_query=BTS%20%26%20IU",
+            youtubeSearchUrl("BTS & IU"),
+        )
+        assertEquals("a%2Bb%20c", encodeYoutubeQuery(" a+b c "))
+        assertEquals("", encodeYoutubeQuery("   "))
+    }
+
+    @Test
+    fun youtubeSearchUrl_emptyQueryHasEmptyParameter() {
+        assertEquals("https://www.youtube.com/results?search_query=", youtubeSearchUrl("   "))
+    }
 }

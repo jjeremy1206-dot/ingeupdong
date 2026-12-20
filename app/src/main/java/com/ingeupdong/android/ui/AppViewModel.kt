@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ingeupdong.android.data.Period
 import com.ingeupdong.android.data.RankingRepository
+import com.ingeupdong.android.data.RankingSearchHit
 import com.ingeupdong.android.data.RankingsDocument
 import com.ingeupdong.android.data.Region
 import com.ingeupdong.android.data.RemoteFeedResult
@@ -12,6 +13,7 @@ import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.pickNewerDocument
+import com.ingeupdong.android.data.searchRankings
 import com.ingeupdong.android.notifications.NewTopCheckWorker
 import com.ingeupdong.android.notifications.NewTopStore
 import com.ingeupdong.android.notifications.baselineFrom
@@ -56,7 +58,29 @@ data class RankingUiState(
     val interestNotice: String? = null,
     /** 알림 탭으로 화면을 옮길 때마다 증가 — 목록을 맨 위로 되돌리는 데 쓴다. */
     val navNonce: Int = 0,
+    /** 상단 돋보기 버튼으로 연 검색 화면이 열려 있는지. */
+    val searchVisible: Boolean = false,
+    /** 검색 입력값. 검색할 때 앞뒤 공백을 제거하고 대소문자를 무시한다. */
+    val searchQuery: String = "",
 )
+
+/** 검색 화면을 연다(입력하던 검색어는 유지). */
+fun RankingUiState.openedSearch(): RankingUiState = copy(searchVisible = true)
+
+/** 검색 화면을 닫고 검색어를 비운다. */
+fun RankingUiState.closedSearch(): RankingUiState = copy(searchVisible = false, searchQuery = "")
+
+/** 검색어를 바꾼다. */
+fun RankingUiState.withSearchQuery(query: String): RankingUiState = copy(searchQuery = query)
+
+/** 검색 화면이 열려 있고 공백이 아닌 검색어가 있는지. */
+fun RankingUiState.isSearching(): Boolean = searchVisible && searchQuery.trim().isNotEmpty()
+
+/**
+ * 현재 문서 전체(국내/국외 · 주간/월간/일간 · 일반/쇼츠)에서 영상 제목·채널명으로 검색한 결과.
+ * videoId 중복은 [searchRankings] 가 정리한다.
+ */
+fun RankingUiState.searchResults(): List<RankingSearchHit> = searchRankings(document, searchQuery)
 
 class RankingViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -114,6 +138,15 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
         it.copy(infoVisible = false, notificationNotice = null, interestNotice = null)
     }
     fun consumeMessage() = _state.update { it.copy(message = null) }
+
+    /** 상단 돋보기 버튼: 검색 화면을 연다. */
+    fun openSearch() = _state.update { it.openedSearch() }
+
+    /** 검색 화면 닫기: 화면을 닫고 검색어를 비운다. */
+    fun closeSearch() = _state.update { it.closedSearch() }
+
+    /** 검색 입력창의 글자 변경. */
+    fun setSearchQuery(query: String) = _state.update { it.withSearchQuery(query) }
 
     /**
      * 새 1위 알림 토글.

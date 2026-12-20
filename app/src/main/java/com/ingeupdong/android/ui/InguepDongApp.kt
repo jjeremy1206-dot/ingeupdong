@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -31,16 +32,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -58,11 +63,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -78,6 +90,7 @@ import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.channelCount
 import com.ingeupdong.android.data.domesticCategories
+import com.ingeupdong.android.data.searchRankings
 import com.ingeupdong.android.data.selectRankings
 import com.ingeupdong.android.notifications.NewTopNotifier
 import com.ingeupdong.android.notifications.NotificationTarget
@@ -90,6 +103,7 @@ import com.ingeupdong.android.util.AppLinks
 import com.ingeupdong.android.util.formatUpdatedAtKr
 import com.ingeupdong.android.util.formatUpdatedShortKr
 import com.ingeupdong.android.util.staleDataBannerText
+import com.ingeupdong.android.util.youtubeSearchUrl
 import com.ingeupdong.android.util.youtubeUrlFor
 import java.time.Instant
 
@@ -134,6 +148,10 @@ fun InguepDongApp(
         onNotificationPermissionDenied = viewModel::onNotificationPermissionDenied,
         onInterestCategoryToggle = viewModel::setInterestCategoryEnabled,
         onInterestPermissionDenied = viewModel::onInterestNotificationPermissionDenied,
+        onSearch = viewModel::openSearch,
+        onCloseSearch = viewModel::closeSearch,
+        onSearchQueryChange = viewModel::setSearchQuery,
+        onYoutubeSearch = { query -> openExternalUrl(context, youtubeSearchUrl(query)) },
         showAd = true,
     )
 }
@@ -160,8 +178,14 @@ fun InguepDongScreen(
     onNotificationPermissionDenied: () -> Unit = {},
     onInterestCategoryToggle: (String, Boolean) -> Unit = { _, _ -> },
     onInterestPermissionDenied: () -> Unit = {},
+    onSearch: () -> Unit = {},
+    onCloseSearch: () -> Unit = {},
+    onSearchQueryChange: (String) -> Unit = {},
+    onYoutubeSearch: (String) -> Unit = {},
     showAd: Boolean = true,
 ) {
+    // 검색 화면에서 기기 뒤로 가기를 누르면 검색을 닫고 랭킹 화면으로 돌아간다.
+    BackHandler(enabled = state.searchVisible) { onCloseSearch() }
     Scaffold(
         containerColor = IngeupColors.Bg,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -175,12 +199,30 @@ fun InguepDongScreen(
             // 아래로 스크롤하면 접히고 본문 카드가 화면을 넓게 쓴다.
             HeaderBar(
                 refreshing = state.refreshing,
+                searching = state.searchVisible,
+                onSearch = onSearch,
                 onRefresh = onRefresh,
                 onInfo = onInfo,
             )
-            RegionSegment(selected = state.region, onSelect = onSelectRegion)
+            if (state.searchVisible) {
+                SearchInputBar(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchQueryChange,
+                    onClose = onCloseSearch,
+                )
+            } else {
+                RegionSegment(selected = state.region, onSelect = onSelectRegion)
+            }
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {
+                    state.searchVisible -> {
+                        SearchContent(
+                            document = state.document,
+                            query = state.searchQuery,
+                            onItemClick = onItemClick,
+                            onYoutubeSearch = onYoutubeSearch,
+                        )
+                    }
                     state.loading && state.document == null -> {
                         CircularProgressIndicator(
                             modifier = Modifier.align(Alignment.Center),
@@ -231,6 +273,8 @@ fun InguepDongScreen(
 @Composable
 private fun HeaderBar(
     refreshing: Boolean,
+    searching: Boolean,
+    onSearch: () -> Unit,
     onRefresh: () -> Unit,
     onInfo: () -> Unit,
 ) {
@@ -262,6 +306,13 @@ private fun HeaderBar(
                 color = IngeupColors.SubInk,
             )
         }
+        IconButton(onClick = onSearch, modifier = Modifier.size(40.dp)) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = "검색",
+                tint = if (searching) IngeupColors.Coral else IngeupColors.SubInk,
+            )
+        }
         IconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.size(40.dp)) {
             if (refreshing) {
                 CircularProgressIndicator(
@@ -291,8 +342,7 @@ private fun HeaderBar(
 private fun RegionSegment(
     selected: Region,
     onSelect: (Region) -> Unit,
-) {
-    Row(
+) {    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 3.dp)
@@ -318,6 +368,197 @@ private fun RegionSegment(
                     fontSize = 14.sp,
                 )
             }
+        }
+    }
+}
+
+/**
+ * 검색 입력창. 상단 헤더 아래에서 국내|국외 세그먼트 대신 보이고, 검색 화면을 열면 자동으로 포커스된다.
+ */
+@Composable
+private fun SearchInputBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        try {
+            focusRequester.requestFocus()
+        } catch (_: Exception) {
+            // 포커스 요청을 할 수 없는 환경(미리보기 등)이면 입력창만 그대로 둔다.
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "검색 닫기",
+                tint = IngeupColors.SubInk,
+            )
+        }
+        Spacer(Modifier.width(2.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier
+                .weight(1f)
+                .focusRequester(focusRequester),
+            singleLine = true,
+            placeholder = {
+                Text(
+                    text = "영상 제목 · 채널명 검색",
+                    fontSize = 14.sp,
+                    color = IngeupColors.SubInk,
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "검색어 지우기",
+                            tint = IngeupColors.SubInk,
+                        )
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(
+                onSearch = { focusManager.clearFocus() },
+            ),
+            shape = RoundedCornerShape(14.dp),
+            textStyle = TextStyle(fontSize = 15.sp, color = IngeupColors.Ink),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = IngeupColors.Coral,
+                unfocusedBorderColor = IngeupColors.Outline,
+                cursorColor = IngeupColors.Coral,
+                focusedContainerColor = IngeupColors.CardBg,
+                unfocusedContainerColor = IngeupColors.CardBg,
+            ),
+        )
+    }
+}
+
+/**
+ * 검색 결과 화면. 현재 보고 있는 탭과 무관하게 수집된 전체 랭킹 데이터
+ * (국내/국외 · 주간/월간/일간 · 일반/쇼츠)에서 제목·채널명으로 찾는다.
+ * 결과가 없으면 안내 문구와 "유튜브에서 바로 검색하기" 버튼을 보여 준다.
+ */
+@Composable
+private fun SearchContent(
+    document: RankingsDocument?,
+    query: String,
+    onItemClick: (RankingItem) -> Unit,
+    onYoutubeSearch: (String) -> Unit,
+) {
+    val trimmed = query.trim()
+    val hits = remember(document, trimmed) { searchRankings(document, trimmed) }
+    when {
+        trimmed.isEmpty() -> SearchMessage(
+            title = "영상 제목이나 채널명으로 찾아보세요",
+            body = "국내·국외, 일간·주간·월간, 일반·쇼츠 전체 랭킹 데이터에서 한 번에 찾아 드려요.",
+        )
+        hits.isEmpty() -> SearchNoResult(query = trimmed, onYoutubeSearch = onYoutubeSearch)
+        else -> {
+            val listState = rememberLazyListState()
+            LaunchedEffect(trimmed) { listState.scrollToItem(0) }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "search_summary") {
+                    Text(
+                        text = "\"$trimmed\" 검색 결과 ${hits.size}개 · 국내/국외 · 일간/주간/월간 · 일반/쇼츠 전체 랭킹에서",
+                        color = IngeupColors.Ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp),
+                    )
+                }
+                itemsIndexed(
+                    items = hits,
+                    key = { _, hit -> "search_${hit.item.videoId}" },
+                ) { index, hit ->
+                    RankingCard(
+                        rank = index + 1,
+                        item = hit.item,
+                        onClick = onItemClick,
+                        badgeLabels = hit.badgeLabels,
+                        showRankChange = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchMessage(title: String, body: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = title,
+            color = IngeupColors.Ink,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = body,
+            color = IngeupColors.SubInk,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SearchNoResult(query: String, onYoutubeSearch: (String) -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "\"$query\"에 대한 검색 결과가 없어요",
+            color = IngeupColors.Ink,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "지금 수집된 랭킹 데이터(국내·국외 · 일간/주간/월간 · 일반/쇼츠)에 해당 영상이나 채널이 없어요.\n유튜브에서 직접 검색해 보세요.",
+            color = IngeupColors.SubInk,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(14.dp))
+        Button(
+            onClick = { onYoutubeSearch(query) },
+            colors = ButtonDefaults.buttonColors(containerColor = IngeupColors.Coral),
+            shape = RoundedCornerShape(12.dp),
+        ) {
+            Text("유튜브에서 바로 검색하기", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -964,7 +1205,11 @@ private fun ingeupSwitchColors() = SwitchDefaults.colors(
 )
 
 private fun openYouTube(context: Context, item: RankingItem) {
-    val url = youtubeUrlFor(item)
+    openExternalUrl(context, youtubeUrlFor(item))
+}
+
+/** 외부 브라우저/유튜브 앱으로 URL을 연다(열 수 있는 앱이 없으면 조용히 넘어간다). */
+private fun openExternalUrl(context: Context, url: String) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

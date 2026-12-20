@@ -128,6 +128,10 @@ fun RankingCard(
     item: RankingItem,
     onClick: (RankingItem) -> Unit,
     modifier: Modifier = Modifier,
+    /** 검색 결과 카드처럼 추가로 보여 줄 뱃지 문구 (예: "국내 일간 2위"). */
+    badgeLabels: List<String> = emptyList(),
+    /** 순위 변동 배지(▲▼–NEW)를 표시할지. 검색 결과에서는 false. */
+    showRankChange: Boolean = true,
 ) {
     val context = LocalContext.current
     val imageRequest = remember(item.thumbnailUrl) {
@@ -160,7 +164,7 @@ fun RankingCard(
                 modifier = Modifier.width(38.dp),
             ) {
                 RankBadge(rank)
-                if (rankChangeOf(item) != RankChange.Unknown) {
+                if (showRankChange && rankChangeOf(item) != RankChange.Unknown) {
                     Spacer(Modifier.height(2.dp))
                     RankChangeBadge(item)
                 }
@@ -210,6 +214,31 @@ fun RankingCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (badgeLabels.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        badgeLabels.forEach { label ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(IngeupColors.CoralSoft)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = IngeupColors.CoralDeep,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = item.channelName,

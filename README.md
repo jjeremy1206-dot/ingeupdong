@@ -1,4 +1,4 @@
-# 인급동 (Ingeupdong) v0.6.2
+# 인급동 (Ingeupdong) v0.6.3
 
 유튜브 인기 급상승(인급동) 영상을 **국내 | 국외**, **주간 | 월간 | 일간**, **전체 | 일반 영상 | 쇼츠**, **카테고리**로 나눠
 **급상승순(직전 기준 관측 대비 시간당 조회수 증가량)** 또는 **조회수순**으로 보여 주는 안드로이드 앱입니다.
@@ -7,17 +7,32 @@
 - 패키지명: `com.ingeupdong.android`
 - 앱 표시 이름: `인급동`
 - `minSdk` 26 / `compileSdk`·`targetSdk` 36
-- `versionCode` 8 / `versionName` `0.6.2`
-- 배포 파일 (GitHub Release **`v0.6.2`** 자산, 둘 다 업로드 키 `CN=Ingeupdong` 서명):
-  - [`ingeupdong-v0.6.2.apk`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.2/ingeupdong-v0.6.2.apk) — 직접 설치용 (로컬 사본 `downloads/ingeupdong-v0.6.2.apk`)
-  - [`ingeupdong-v0.6.2.aab`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.2/ingeupdong-v0.6.2.aab) — Play Console 업로드용 (로컬 사본 `downloads/ingeupdong-v0.6.2.aab`)
-  - Release 페이지: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.2
+- `versionCode` 9 / `versionName` `0.6.3`
+- 배포 파일 (GitHub Release **`v0.6.3`** 자산, 둘 다 업로드 키 `CN=Ingeupdong` 서명):
+  - [`ingeupdong-v0.6.3.apk`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.3/ingeupdong-v0.6.3.apk) — 직접 설치용 (로컬 사본 `downloads/ingeupdong-v0.6.3.apk`)
+  - [`ingeupdong-v0.6.3.aab`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.3/ingeupdong-v0.6.3.aab) — Play Console 업로드용 (로컬 사본 `downloads/ingeupdong-v0.6.3.aab`)
+  - Release 페이지: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.3
 - 개인정보처리방침: https://jjeremy1206-dot.github.io/ingeupdong/privacy.html (`public/privacy.html` → `gh-pages` 루트)
 - 광고: 화면 최하단 Google AdMob 띠 배너(`play-services-ads 23.6.0`) — v0.6.2부터 실 AdMob ID 적용 (앱 ID `ca-app-pub-4102758359140001~3792896888` · 배너 단위 ID `ca-app-pub-4102758359140001/6794464749`, git 제외 `local.properties` 에서 주입)
 - 스토어 등록 자료: `store/store-listing-ko.md`, `store/icon-512.png`, `store/feature-graphic-1024x500.png`, `store/screenshots/` 6장
 
-## 기능 (v0.6.2)
+## 기능 (v0.6.3)
 
+- **앱 내 통합 검색(v0.6.3)**:
+  - 상단 헤더의 **돋보기 버튼**을 누르면 검색 입력창이 열립니다(기기 뒤로 가기·뒤로 화살표로 닫기, 닫으면 검색어가 비워집니다).
+  - 검색어는 앞뒤 공백을 제거하고 대소문자를 무시하며, **영상 제목(`title`)**과 **채널명(`channelName`)**으로 찾습니다.
+  - 지금 보고 있는 탭과 무관하게 **수집된 전체 랭킹 데이터**(국내/국외 × 주간/월간/일간 × 일반/쇼츠)에서 찾고, 같은 `videoId` 가 여러 목록에 있어도 한 건으로 합칩니다. 각 카드에는 `국내 일간 2위`, `국내 주간 2위 · 쇼츠` 같은 뱃지로 어느 목록·순위·구분인지 표시합니다(정렬: 제목 일치 → 가장 높은 순위 → 조회수).
+  - 결과가 없으면 안내 문구와 **"유튜브에서 바로 검색하기"** 버튼을 보여 주고, 누르면 `https://www.youtube.com/results?search_query={URL 인코딩된 검색어}` 를 외부 유튜브 앱/브라우저로 엽니다(공백은 `%20`, UTF-8 인코딩).
+  - 구현: `data/RankingFilters.kt`(`SearchOccurrence`·`RankingSearchHit`·`searchRankings`), `ui/AppViewModel.kt`(`searchVisible`·`searchQuery` 상태와 `openedSearch`·`closedSearch`·`withSearchQuery`·`isSearching`·`searchResults`, `openSearch`·`closeSearch`·`setSearchQuery`), `util/YoutubeLinks.kt`(`youtubeSearchUrl`·`encodeYoutubeQuery`), `ui/InguepDongApp.kt`(`SearchInputBar`·`SearchContent`·`SearchNoResult`), `ui/components/RankingCard.kt`(뱃지 문구·순위 변동 숨김 옵션).
+  - 단위 테스트: `RankingSearchTest`(8), `AppViewModelSearchTest`(7), `YoutubeLinksTest`(5 — 검색 주소 인코딩 포함).
+- **채널 대폭 확장(v0.6.3)**:
+  - **국내 120곳 → 348곳(+228곳)**, 국외 169곳 유지 — 총 **517곳**.
+  - 필수 추가: **안녕하세요원이입니다잘부탁드립니다**(`UCWpY0eSJtyO-qNAPbKFRSSg`, `@helloiamwoninicetomeetyou`, 카테고리 `예능·토크`).
+  - 분야별 국내 채널: 예능·토크 58 · 이슈·정보 74(시사·경제 포함) · 먹방·일상 39 · 스포츠·기타 32 · 게임 31 · 여행 30 · 음악 23(전체의 6.6%) · IT·과학 18 · 드라마 16 · 키즈 14 · 영화 13.
+  - 국내 신규 카테고리로 `IT·과학`, `영화`, `드라마`, `키즈` 를 추가했습니다(기존 `이슈·정보` 는 시사·경제, `스포츠·기타` 는 스포츠를 포함).
+  - 모든 추가 채널은 YouTube 공개 검색·채널 RSS/채널 페이지로 실제 `UC…` ID·채널명을 확인하고 최근 30일 안에 업로드가 있는 활발한 채널만 넣었으며, 기존·신규 채널 사이 ID·이름 중복을 제거했습니다.
+  - 수집 시간: `python3 collector/fetch_rankings.py --workers 6` 전체 실행 **43초**(국내 348/348곳 29.3초 · 국외 169/169곳 12.9초, 2026-12-20 23:59 KST 실행).
+  - `안녕하세요원이입니다잘부탁드립니다` 의 6시간 전 업로드 영상(`AGNx3m1KJOQ`, `안녕하세요원이입니다잘부탁드립니다`, 조회수 1,059,266회)이 국내 일간·주간·월간 모두 **2위**로 수집·반영된 것을 확인했습니다.
 - **실 AdMob 광고 전환 · 피처 그래픽 부제목 통일(v0.6.2)**:
   - `local.properties` 의 `ADMOB_APP_ID`·`ADMOB_BANNER_ID` 에 실 AdMob ID(앱 `ca-app-pub-4102758359140001~3792896888`, 배너 `ca-app-pub-4102758359140001/6794464749`)를 넣어 릴리스 AAB/APK 에 적용했습니다. 빌드된 AAB·APK 의 `com.google.android.gms.ads.APPLICATION_ID` 메타데이터가 실 ID이고 테스트 ID가 아닌 것을 확인했습니다(`BuildConfig.ADMOB_APP_ID`·`ADMOB_BANNER_ID` 도 실 ID). `app-ads.txt`(https://jjeremy1206-dot.github.io/app-ads.txt)는 HTTP 200 · `pub-4102758359140001` 포함을 재확인했습니다.
   - `store/make_store_graphics.py` 의 `SUBTITLE` 을 `유튜브 인기 급상승 랭킹` → `인기 급상승 랭킹`으로 수정해 `store/feature-graphic-1024x500.png`(1024×500 PNG)를 재생성했습니다.
@@ -108,7 +123,7 @@ ingeupdong-android/
 ├── collector/
 │   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
 │   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 120개로 자르기 전, 35일 만료)
-│   ├── channels.json                      # 수집 대상 채널 목록 (국내 120 · 국외 169)
+│   ├── channels.json                      # 수집 대상 채널 목록 (국내 348 · 국외 169)
 │   ├── category_rules.py                  # 영상 단위 카테고리 보정 규칙표 (보수적, categorySource=rule)
 │   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta·순위변동 근거 검증 CLI
 │   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (37개)
@@ -161,15 +176,17 @@ python3 -m unittest collector/test_fetch_rankings.py -v
    앱에서 `일반 영상`/`쇼츠` 필터를 고르면 각각 60개씩, 화면 순서대로 1, 2, 3… 순위가 매겨지며,
    `조회수순`으로 바꾸면 함께 저장된 `views`로 다시 정렬합니다.
 
-### 채널 구성 (v0.2.0)
+### 채널 구성 (v0.6.3)
 
-- **국내 120곳**: 예능·토크 36 · 이슈·정보 33 · 먹방·일상 11 · **여행 3** · 게임 12 · 스포츠·기타 12 · **음악 13**
-  - 채널 분류는 위와 같고, v0.5.0의 영상 단위 보정 규칙(`collector/category_rules.py`)으로 일부 영상이 `영화`·`드라마`·`키즈` 카테고리로 옮겨집니다(예: 우정잉의 《어벤져스: 둠스데이》 리뷰 → 영화, KBS Drama `[41화 선공개]` → 드라마, 뽀로로 쇼츠 → 키즈).
+- **국내 348곳**: 예능·토크 58 · 이슈·정보 74 · 먹방·일상 39 · **여행 30** · 스포츠·기타 32 · 게임 31 · **음악 23** · IT·과학 18 · 드라마 16 · 키즈 14 · 영화 13
+  - v0.6.3에서 국내 채널을 120곳에서 348곳으로 +228곳 확장했습니다. 기존 120곳은 그대로 두고, YouTube 공개 검색(`discover.py` 방식)으로 후보를 모아 채널 RSS·동영상 탭에서 실제 채널명·최근 30일 내 업로드를 확인한 뒤 추가했습니다. 음악은 23곳(6.6%)으로 제한해 쏠림을 막았습니다.
+  - 신규 카테고리: `IT·과학`(잇섭·테크몽·UNDERkg·뻘짓연구소·안될과학·과학드림·YTN 사이언스·EBS 컬렉션 사이언스·조코딩 등), `영화`(지무비·김시선·어퍼컷Tube·무비띵크·B tv 이동진의 파이아키아 등), `드라마`(SBS 스브스 Drama·JTBC Drama·옛드·SBS Catch·ENA·TVING 티빙 등), `키즈`(EBS 키즈·미니특공대TV·베이비버스·꼬마버스 타요·주니토니·브레드이발소 등).
+  - 카테고리 보정 규칙(`collector/category_rules.py`)은 그대로 적용되어 일부 영상이 `영화`·`드라마`·`키즈` 로 옮겨집니다(예: 우정잉의 《어벤져스: 둠스데이》 리뷰 → 영화, KBS Drama `[41화 선공개]` → 드라마, 뽀로로 쇼츠 → 키즈).
   - v0.4.0에서 여행 성격이 뚜렷한 채널을 `여행` 카테고리로 분리했습니다: **곽튜브**, **원지의하루** (기존 `먹방·일상`에서 이동) + **빠니보틀 Pani Bottle** 추가.
   - v0.1.0에서 국내 음악(아이돌 뮤비) 채널이 45곳(38%)으로 쏠려 있던 것을 13곳(11%)으로 줄이고,
     채널십오야·뜬뜬·TEO·빠더너스·크크조이(Joy), 사피엔스 스튜디오·보다 BODA·김작가 TV·KBS/EBS 다큐, 곽튜브·원지의하루·우정잉·만개의레시피,
     동수칸TV·랄로·강지·PAKA, SPOTV·MBC Sports+·KBS N SPORTS·스포타임 등 다양한 인기 채널을 보강했습니다.
-  - 결과(2026-12-20 수집 기준) 국내 주간 120개 중 음악은 29개(24%), 월간 33개(28%), 일간 8개(7%)로 v0.1.0(주간 65·월간 74개)보다 크게 낮아졌습니다.
+  - 결과(2026-12-20 23:59 KST 수집 기준, 국내 120개) 국내 주간 음악은 27개(22.5%), 월간 30개(25%), 일간 18개(15%)입니다.
 - **국외 169곳**: 기존 구성 유지 (스포츠·뉴스·게임·코미디·크리에이터·테크 등)
 
 ### `collector/history.json` (전체 후보 기준 관측 히스토리)
@@ -310,7 +327,7 @@ Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace
 
 ## 알려진 한계
 
-- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 289개 채널(국내 120·국외 169)의 최근 업로드 기준입니다.
+- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 517개 채널(국내 348·국외 169)의 최근 업로드 기준입니다.
 - 동영상 탭에서 보강한 항목은 조회수·업로드 시각이 YouTube 표시값 기반 근사치(`viewsApprox: true`)입니다. v0.4.0부터 이 항목들은 증가량 계산에서 완전히 제외되어 `viewsPerHour` 는 항상 평균 속도(`views / (경과시간 + 2시간)`)로만 계산합니다.
 - 조회수는 수집 시점 기준이며 이후 변동됩니다. `viewsPerHour`는 수집 시점의 `views`와 `updatedAt` 기준 값입니다.
 - `delta` 기반 `viewsPerHour`는 기준 관측과의 간격이 최소 1시간 이상일 때만 새로 계산하며, 간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 사용합니다. 두 관측 사이 조회수가 그대로인 정확 조회수 영상은 `viewsPerHour = 0.0` 으로 계산되어 목록 아래로 내려갑니다.
