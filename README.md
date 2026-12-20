@@ -133,7 +133,7 @@ ingeupdong-android/
 ├── store/                                 # Play 스토어 등록 자료 (store-listing-ko.md, icon-512.png, feature-graphic-1024x500.png, make_store_graphics.py)
 │   └── screenshots/                       # 폰 스크린샷 6장 (01-domestic-daily.png ~ 06-info-dialog.png, 1080×1920)
 ├── design/make_icon.py                    # 앱 아이콘 생성 스크립트 + icon_preview.png
-├── app/src/test/...                       # Android 단위 테스트 54개 (debug·release 변형 각각)
+├── app/src/test/...                       # Android 단위 테스트 72개 (debug·release 변형 각각)
 └── app/src/screenshotTest/...             # 스토어 스크린샷 JVM 렌더 테스트 (StoreScreenshotsTest, -PscreenshotTests 로만 포함)
 ```
 
@@ -278,28 +278,28 @@ export JAVA_HOME=/workspace/.toolchain/jdk17
 export ANDROID_HOME=/workspace/.toolchain/sdk
 cd /workspace/ingeupdong-android
 
-# 단위 테스트 (debug·release 변형 각 54개)
+# 단위 테스트 (debug·release 변형 각 72개)
 ./gradlew --no-daemon test
 
 # 릴리스 서명 빌드 (local.properties 에 RELEASE_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD 가 있으면 release 서명)
 ./gradlew --no-daemon bundleRelease assembleRelease
-cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.6.2.aab
-cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.6.2.apk
+cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.6.3.aab
+cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.6.3.apk
 
 # 서명 검증 (APK: apksigner, AAB: jarsigner/keytool — 둘 다 CN=Ingeupdong, SHA-256 3A:F5:33:5C:…:56:D9)
-$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.6.2.apk
-$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.6.2.aab
+$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.6.3.apk
+$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.6.3.aab
 
 # 스토어 스크린샷 재생성 (JVM 렌더, 에뮬레이터 불필요 → store/screenshots/*.png)
 ./gradlew --no-daemon testDebugUnitTest --tests "com.ingeupdong.android.screenshots.StoreScreenshotsTest" -PscreenshotTests
 ```
 
-- **GitHub Release `v0.6.2`**: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.2 — 자산 `ingeupdong-v0.6.2.apk` + `ingeupdong-v0.6.2.aab` 둘 다 업로드(비인증 다운로드 링크 HTTP 200 확인). `v0.6.0` 이후 릴리스는 APK+AAB, `v0.5.0` 이전 릴리스는 APK만 있습니다.
-- **릴리스 검증(v0.6.2)**: `versionCode 8`(> 7) · `versionName 0.6.2` · `compileSdk`·`targetSdk` 36 · APK(v2 서명)와 AAB 서명 인증서 CN `Ingeupdong` / SHA-256 `3af5335cd4e22f76cd03475f6f47a76489714caac87e93cafbc96ab7f70356d9` 동일 · AAB·APK 매니페스트 `com.google.android.gms.ads.APPLICATION_ID` = `ca-app-pub-4102758359140001~3792896888`(테스트 ID 아님) · 내부 `lib/*/libandroidx.graphics.path.so` 4개(arm64-v8a·armeabi-v7a·x86·x86_64)이고 APK에서 `zipalign -c -P 16 -v 4` 통과(16KB 페이지 정렬 경고 없음) · AAB/APK 내장 `assets/rankings.json` = `public/rankings.json`.
+- **GitHub Release `v0.6.3`**: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.3 — 자산 `ingeupdong-v0.6.3.apk`(15,530,635 bytes) + `ingeupdong-v0.6.3.aab`(15,048,044 bytes) 둘 다 업로드(비인증 다운로드 링크 HTTP 200 · 로컬 사본과 SHA-256 일치 확인). `v0.6.0` 이후 릴리스는 APK+AAB, `v0.5.0` 이전 릴리스는 APK만 있습니다.
+- **릴리스 검증(v0.6.3)**: `versionCode 9`(> 8) · `versionName 0.6.3` · `compileSdk`·`targetSdk` 36 · APK(v2 서명)와 AAB 서명 인증서 CN `Ingeupdong` / SHA-256 `3af5335cd4e22f76cd03475f6f47a76489714caac87e93cafbc96ab7f70356d9` 동일 · AAB·APK 매니페스트 `com.google.android.gms.ads.APPLICATION_ID` = `ca-app-pub-4102758359140001~3792896888`(테스트 ID 아님, dex 의 `BuildConfig` 에도 실 앱 ID·배너 ID `ca-app-pub-4102758359140001/6794464749`) · 내부 `lib/*/libandroidx.graphics.path.so` 4개(arm64-v8a·armeabi-v7a·x86·x86_64)이고 APK에서 `zipalign -c -P 16 -v 4` 통과(16KB 페이지 정렬 경고 없음) · AAB/APK 내장 `assets/rankings.json` = `public/rankings.json`(519,011 bytes, SHA-256 `097a0060…d22981`) · GitHub Pages `rankings.json` HTTP 200(updatedAt `2026-12-20T14:59:06Z`, 국내 348 · 국외 169).
 
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
-- Android 단위 테스트 54개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `StaleDataBannerTest`(오래된 데이터 배너: 11h59m·11h59m59s 미표시, 정확히 12h00m 이상 표시, 누락(null·빈 값)·파싱 실패·미래 시각 미표시, `M월 d일 HH:mm` KST 24시간제 포맷·연도 경계·오프셋 입력), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
+- Android 단위 테스트 72개(변형별): `FormattersTest`, `YoutubeLinksTest`(영상 주소 + v0.6.3 검색 주소 인코딩), `RankingSearchTest`(v0.6.3 검색: 공백 제거·대소문자 무시, 제목·채널명 일치, 전체 지역/기간/일반·쇼츠 검색과 videoId 중복 정리, 순위/구분 뱃지 문구, 정렬, 빈 검색어·문서 없음, 번들 데이터 원이 채널 검색), `AppViewModelSearchTest`(v0.6.3 검색 상태 전이·전체 문서 검색 결과), `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `StaleDataBannerTest`(오래된 데이터 배너: 11h59m·11h59m59s 미표시, 정확히 12h00m 이상 표시, 누락(null·빈 값)·파싱 실패·미래 시각 미표시, `M월 d일 HH:mm` KST 24시간제 포맷·연도 경계·오프셋 입력), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
 - 수집기 테스트: `collector/test_fetch_rankings.py` (총 37개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
 
 ## 스토어 스크린샷 (`store/screenshots/`, v0.6.2)
