@@ -24,6 +24,7 @@ import com.ingeupdong.android.data.Period
 import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.parseRankings
+import com.ingeupdong.android.data.searchRankings
 import com.ingeupdong.android.data.selectRankings
 import com.ingeupdong.android.ui.FeedSource
 import com.ingeupdong.android.ui.InguepDongScreen
@@ -39,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Play 스토어 등록용 폰 스크린샷 6장.
+ * Play 스토어 등록용 폰 스크린샷 7장.
  *
  * - 실제 앱 화면(InguepDongScreen, InguepDongApp 과 같은 컴포저블)을 JVM 에서 그대로 렌더한다.
  *   (에뮬레이터·실기기 없이 Robolectric 네이티브 그래픽 + Roborazzi 로 캡처)
@@ -218,5 +219,19 @@ class StoreScreenshotsTest {
         val state = baseState().copy(infoVisible = true)
         composeRule.setContent { IngeupDongTheme { InguepDongScreen(state = state, showAd = false) } }
         capture("06-info-dialog.png")
+    }
+
+    @Test
+    fun capture07_searchResults() {
+        setUpCoil()
+        // "라면" 검색: 첫 카드가 국내 주간·월간·일간 2위(목록·순위 뱃지)로 잡히는지 확인한다.
+        val query = "라면"
+        val hits = searchRankings(document, query)
+        check(hits.isNotEmpty()) { "검색 결과가 비어 있음: $query" }
+        println("SEARCH $query -> ${hits.size} hits, first badges=${hits.first().badgeLabels}")
+        val state = baseState().copy(searchVisible = true, searchQuery = query)
+        preloadThumbnails(hits.map { it.item })
+        composeRule.setContent { IngeupDongTheme { InguepDongScreen(state = state, showAd = false) } }
+        capture("07-search.png")
     }
 }
