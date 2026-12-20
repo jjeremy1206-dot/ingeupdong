@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 13+ : Google AdMob 광고 식별자(ADID) 사용 선언 -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 
     <application
         android:allowBackup="true"
@@ -12,6 +14,12 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@style/Theme.Ingeupdong">
+
+        <!-- Google Mobile Ads SDK 초기화에 쓰는 AdMob 앱 ID. 기본값은 공식 테스트 ID이며
+             local.properties / gradle.properties 의 ADMOB_APP_ID 로 교체할 수 있다. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobAppId}" />
 
         <activity
             android:name=".MainActivity"

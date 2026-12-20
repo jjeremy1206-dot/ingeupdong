@@ -51,8 +51,20 @@ data class RankingItem(
     val channelName: String = "",
     val category: String = "",
     val views: Long = 0L,
-    /** 시간당 조회수 증가 속도: views / max(업로드 후 경과시간 + 2, 2), 소수 첫째 자리. */
+    /**
+     * 시간당 조회수 증가 속도(급상승 지표), 소수 첫째 자리.
+     * - viewsPerHourSource == "delta": 직전 수집본 대비 실제 증가량 (views - prevViews) / deltaHours
+     * - viewsPerHourSource == "avg": views / max(업로드 후 경과시간 + 2, 2) (신규 영상·초기 실행 폴백)
+     */
     val viewsPerHour: Double = 0.0,
+    /** viewsPerHour 계산 근거: "delta"(직전 수집본 대비 증가량) | "avg"(평균 속도). */
+    val viewsPerHourSource: String = "avg",
+    /** 직전 수집본 대비 증가한 조회수 (delta 가 아니면 null). */
+    val deltaViews: Long? = null,
+    /** 직전 수집본과의 경과 시간(시간) (delta 가 아니면 null). */
+    val deltaHours: Double? = null,
+    /** delta 기반 시간당 증가량 = round(deltaViews / deltaHours, 1) (delta 가 아니면 null). */
+    val deltaViewsPerHour: Double? = null,
     val viewsApprox: Boolean = false,
     val publishedAt: String = "",
     val durationSeconds: Int? = null,

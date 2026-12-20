@@ -78,7 +78,30 @@ class RankingDataTest {
 
                 for (item in items) {
                     assertTrue(item.views > 0)
-                    assertTrue("$region/$period viewsPerHour", item.viewsPerHour > 0.0)
+                    // delta 기반 항목은 증가량이 0이면 viewsPerHour == 0.0 이 될 수 있다.
+                    assertTrue("$region/$period viewsPerHour", item.viewsPerHour >= 0.0)
+                    assertTrue(
+                        "$region/$period viewsPerHourSource=${item.viewsPerHourSource}",
+                        item.viewsPerHourSource == "delta" || item.viewsPerHourSource == "avg",
+                    )
+                    if (item.viewsPerHourSource == "delta") {
+                        val dv = item.deltaViews
+                        val dh = item.deltaHours
+                        val dvph = item.deltaViewsPerHour
+                        assertNotNull("deltaViews", dv)
+                        assertNotNull("deltaHours", dh)
+                        assertNotNull("deltaViewsPerHour", dvph)
+                        assertTrue("deltaViews >= 0", dv!! >= 0L)
+                        assertTrue("deltaHours >= 0.25", dh!! >= 0.25)
+                        // deltaViewsPerHour = round(deltaViews / deltaHours, 1) — 소수 첫째 자리 반올림 오차(<= 0.05)만 허용
+                        assertEquals("deltaViewsPerHour", dv / dh, dvph!!, 0.051)
+                        assertEquals("viewsPerHour == deltaViewsPerHour", dvph, item.viewsPerHour, 1e-9)
+                    } else {
+                        assertTrue("avg viewsPerHour > 0", item.viewsPerHour > 0.0)
+                        assertNull("avg deltaViews", item.deltaViews)
+                        assertNull("avg deltaHours", item.deltaHours)
+                        assertNull("avg deltaViewsPerHour", item.deltaViewsPerHour)
+                    }
                     assertTrue(item.title.isNotBlank())
                     assertTrue(item.channelName.isNotBlank())
                     if (item.isShort) {

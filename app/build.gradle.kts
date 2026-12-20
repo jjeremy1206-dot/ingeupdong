@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,12 +7,56 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// ── AdMob ID ────────────────────────────────────────────────────────────────
+// 우선순위: local.properties (저장소에 올라가지 않음) → gradle.properties / -P → 환경변수 → Google 공식 테스트 ID
+// 실 ID는 local.properties 의 ADMOB_APP_ID · ADMOB_BANNER_ID 에만 넣으면 릴리스 빌드에 바로 반영된다.
+fun localProperty(name: String): String? = rootProject.file("local.properties")
+    .takeIf { it.exists() }
+    ?.let { file ->
+        Properties().apply { file.inputStream().use { load(it) } }.getProperty(name)?.trim()
+    }
+    ?.takeIf { it.isNotEmpty() }
+
+fun adMobId(name: String, testDefault: String): String =
+    localProperty(name)
+        ?: providers.gradleProperty(name).orNull?.trim()?.takeIf { it.isNotEmpty() }
+        ?: System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: testDefault
+
+// Google AdMob 공식 테스트 ID (실제 수익이 발생하지 않는 테스트 광고)
+val adMobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val adMobTestBannerId = "ca-app-pub-3940256099942544/6300978111"
+val adMobAppId: String = adMobId("ADMOB_APP_ID", adMobTestAppId)
+val adMobBannerId: String = adMobId("ADMOB_BANNER_ID", adMobTestBannerId)
+
 // 로컬 디버그 키스토어 (tv-matjip-android 와 동일: HOME/.android/debug.keystore 또는 ANDROID_USER_HOME)
 val sharedDebugKeystore: File? = listOfNotNull(
     System.getenv("INGEUP_DEBUG_KEYSTORE"),
     System.getenv("HOME")?.let { "$it/.android/debug.keystore" },
     System.getenv("ANDROID_USER_HOME")?.let { "$it/debug.keystore" }
 ).map { File(it) }.firstOrNull { it.exists() }
+
+// ── 릴리스 업로드 서명 키 ───────────────────────────────────────────────────
+// 우선순위: local.properties (저장소에 올라가지 않음) → 환경변수.
+// 키 정보가 없으면 release 빌드는 서명 없이 만들어진다(디버그 빌드에는 영향 없음).
+//   RELEASE_STORE_FILE=/workspace/.keys/ingeupdong-upload.jks
+//   RELEASE_STORE_PASSWORD=...
+//   RELEASE_KEY_ALIAS=ingeupdong-upload
+//   RELEASE_KEY_PASSWORD=...
+fun signingValue(name: String): String? =
+    localProperty(name)
+        ?: System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }
+
+val releaseStoreFile: File? = signingValue("RELEASE_STORE_FILE")
+    ?.let { rootProject.file(it) }
+    ?.takeIf { it.exists() }
+val releaseStorePassword: String? = signingValue("RELEASE_STORE_PASSWORD")
+val releaseKeyAlias: String? = signingValue("RELEASE_KEY_ALIAS")
+val releaseKeyPassword: String? = signingValue("RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = releaseStoreFile != null &&
+    !releaseStorePassword.isNullOrEmpty() &&
+    !releaseKeyAlias.isNullOrEmpty() &&
+    !releaseKeyPassword.isNullOrEmpty()
 
 android {
     namespace = "com.ingeupdong.android"
@@ -25,18 +71,31 @@ android {
                 keyPassword = "android"
             }
         }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
     }
 
     defaultConfig {
         applicationId = "com.ingeupdong.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // AdMob: AndroidManifest 의 APPLICATION_ID 메타데이터와 BuildConfig 상수로 주입
+        manifestPlaceholders["admobAppId"] = adMobAppId
+        buildConfigField("String", "ADMOB_APP_ID", "\"$adMobAppId\"")
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$adMobBannerId\"")
     }
 
     buildTypes {
@@ -46,6 +105,8 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 업로드 키가 준비돼 있을 때만 릴리스 서명한다.
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
@@ -92,6 +153,9 @@ dependencies {
 
     // 썸네일 이미지 로드 (인터넷 연결 시)
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // Google AdMob (하단 띠 배너 광고)
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 

@@ -70,10 +70,12 @@ import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.channelCount
 import com.ingeupdong.android.data.selectRankings
+import com.ingeupdong.android.ui.components.AdBanner
 import com.ingeupdong.android.ui.components.CompactChip
 import com.ingeupdong.android.ui.components.RankingCard
 import com.ingeupdong.android.ui.components.SortToggle
 import com.ingeupdong.android.ui.theme.IngeupColors
+import com.ingeupdong.android.util.AppLinks
 import com.ingeupdong.android.util.formatUpdatedAtKr
 import com.ingeupdong.android.util.formatUpdatedShortKr
 import com.ingeupdong.android.util.youtubeUrlFor
@@ -138,6 +140,8 @@ fun InguepDongApp(viewModel: RankingViewModel = viewModel()) {
                     }
                 }
             }
+            // 화면 최하단 고정 Google AdMob 띠 배너(콘텐츠 영역은 weight(1f) 로 위 공간만 사용).
+            AdBanner()
         }
     }
 
@@ -366,7 +370,7 @@ private fun RankingList(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "급상승순 = 시간당 조회수(조회수 ÷ 경과시간+2시간) · 수집 시점 기준 · 탭하여 자세히 보기",
+                    text = "급상승순 = 직전 수집본 대비 시간당 조회수 증가량 · 수집 시점 기준 · 탭하여 자세히 보기",
                     color = IngeupColors.SubInk,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
@@ -476,6 +480,7 @@ private fun InfoDialog(
     onRefresh: () -> Unit,
 ) {
     val document = state.document
+    val context = androidx.compose.ui.platform.LocalContext.current
     Dialog(onDismissRequest = onClose) {
         Surface(
             shape = RoundedCornerShape(24.dp),
@@ -552,7 +557,14 @@ private fun InfoDialog(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "급상승순(기본) = 시간당 조회수(조회수 ÷ (업로드 후 경과시간 + 2시간)) 내림차순 · 조회수순 = 누적 조회수 내림차순",
+                            text = "급상승순(기본) = 시간당 조회수 내림차순 · 조회수순 = 누적 조회수 내림차순",
+                            fontSize = 12.5.sp,
+                            color = IngeupColors.Ink,
+                            lineHeight = 18.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "시간당 조회수는 직전 수집본 대비 실제 증가량(증가 조회수 ÷ 경과 시간)으로 계산합니다. 직전 수집본에 없던 신규 영상은 조회수 ÷ (업로드 후 경과시간 + 2시간)으로 계산합니다.",
                             fontSize = 12.5.sp,
                             color = IngeupColors.Ink,
                             lineHeight = 18.sp,
@@ -591,6 +603,27 @@ private fun InfoDialog(
                         fontSize = 13.sp,
                         color = IngeupColors.SubInk,
                     )
+                }
+
+                Spacer(Modifier.height(2.dp))
+                InfoSection(title = "광고·개인정보") {
+                    Text(
+                        text = "하단에는 무료 운영을 위한 Google AdMob 배너 광고가 표시됩니다. 앱은 회원가입·로그인 없이 개인정보를 직접 수집하지 않으며, 자세한 내용은 개인정보처리방침에서 확인할 수 있습니다.",
+                        fontSize = 11.5.sp,
+                        color = IngeupColors.SubInk,
+                        lineHeight = 17.sp,
+                    )
+                    TextButton(
+                        onClick = { AppLinks.openPrivacyPolicy(context) },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            text = "개인정보처리방침 열기 ›",
+                            color = IngeupColors.Coral,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))

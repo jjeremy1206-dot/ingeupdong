@@ -61,6 +61,10 @@ REGION_LABELS = {"domestic": "국내", "global": "국외"}
 # 랭킹 리스트 크기: 영상 유형별 상위 N 개를 합쳐 조회수 순으로 정렬
 TOP_PER_TYPE = 60
 
+# 직전 수집본 대비 증가량(delta)으로 시간당 속도를 계산하기 위한 최소 경과 시간(시간).
+# 두 수집본 간격이 이보다 짧으면 증가량이 흔들리기 쉬워 평균 속도로 폴백한다.
+DELTA_MIN_HOURS = 0.25
+
 # ---------------------------------------------------------------------------
 # 파싱 유틸 (단위 테스트 대상)
 # ---------------------------------------------------------------------------
@@ -468,9 +472,78 @@ def views_per_hour(views: int, published_at: dt.datetime, now: dt.datetime) -> f
     """시간당 조회수 증가 속도(급상승 지표): views / max(경과시간 + 2.0, 2.0), 소수 첫째 자리 반올림.
 
     갓 올라온 영상의 분모가 0에 가까워 과도하게 커지지 않도록 최소 2시간을 더한다.
+    직전 수집본이 없는 신규 영상·초기 실행의 폴백 계산이다.
     """
     age_hours = (now - published_at).total_seconds() / 3600.0
     return round(int(views) / max(age_hours + 2.0, 2.0), 1)
+
+
+def load_previous_snapshot(path: Optional[Path]) -> Tuple[Optional[dt.datetime], Dict[str, int]]:
+    """직전 수집본(rankings.json)에서 updatedAt 과 모든 영상의 (videoId → views) 를 읽는다.
+
+    파일이 없거나 깨져 있으면 (None, {}) → 초기 실행으로 보고 전부 평균 속도로 계산한다.
+    """
+    if path is None:
+        return None, {}
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        prev_updated = parse_iso(doc["updatedAt"])
+    except Exception:  # noqa: BLE001
+        return None, {}
+    prev_views: Dict[str, int] = {}
+    regions = doc.get("regions")
+    if isinstance(regions, dict):
+        for region in regions.values():
+            if not isinstance(region, dict):
+                continue
+            for period in (region.get("periods") or {}).values():
+                if not isinstance(period, dict):
+                    continue
+                for it in period.get("items") or []:
+                    if not isinstance(it, dict):
+                        continue
+                    vid = it.get("videoId")
+                    views = it.get("views")
+                    if (
+                        isinstance(vid, str)
+                        and vid
+                        and isinstance(views, int)
+                        and not isinstance(views, bool)
+                        and views >= 0
+                    ):
+                        prev_views[vid] = max(prev_views.get(vid, -1), views)
+    return prev_updated, prev_views
+
+
+def rising_metrics(
+    item: Dict[str, Any],
+    now: dt.datetime,
+    prev_updated_at: Optional[dt.datetime] = None,
+    prev_views: Optional[Dict[str, int]] = None,
+) -> Tuple[float, str, Optional[int], Optional[float], Optional[float]]:
+    """영상의 급상승 지표를 계산한다.
+
+    반환: (viewsPerHour, viewsPerHourSource, deltaViews, deltaHours, deltaViewsPerHour)
+
+    - 직전 스냅샷에 있고 경과 시간(deltaHours) >= DELTA_MIN_HOURS 이며 views >= prevViews 이면
+      실제 증가량 기반 속도: deltaViewsPerHour = round((views - prevViews) / deltaHours, 1), source = "delta"
+    - 스냅샷에 없는 신규 영상·초기 실행·너무 짧은 간격·조회수 감소(보정) 시에는
+      평균 속도 views / max(ageHours + 2.0, 2.0), source = "avg"
+    """
+    views = int(item["views"])
+    vid = item.get("videoId")
+    if prev_updated_at is not None and prev_views and vid in prev_views:
+        prev = int(prev_views[vid])
+        delta_hours = (now - prev_updated_at).total_seconds() / 3600.0
+        if delta_hours >= DELTA_MIN_HOURS and views >= prev:
+            # 저장하는 deltaHours(소수 넷째 자리)와 deltaViewsPerHour 가 서로 정확히 맞도록
+            # 반올림한 deltaHours 로 속도를 계산한다.
+            delta_hours = round(delta_hours, 4)
+            delta_views = views - prev
+            delta_vph = round(delta_views / delta_hours, 1)
+            return delta_vph, "delta", delta_views, delta_hours, delta_vph
+    pub = parse_iso(item["publishedAt"])
+    return views_per_hour(views, pub, now), "avg", None, None, None
 
 
 def select_period(
@@ -478,37 +551,43 @@ def select_period(
     now: dt.datetime,
     hours: int,
     top_per_type: int = TOP_PER_TYPE,
+    prev_updated_at: Optional[dt.datetime] = None,
+    prev_views: Optional[Dict[str, int]] = None,
 ) -> List[Dict[str, Any]]:
-    """기간 창 안의 영상 중 일반/쇼츠 각각 급상승순(시간당 조회수) 상위 N개를 뽑아 합친다."""
+    """기간 창 안의 영상 중 일반/쇼츠 각각 급상승순(시간당 조회수) 상위 N개를 뽑아 합친다.
+
+    직전 수집본(prev_updated_at, prev_views)이 주어지면 실제 증가량 기반 속도를 우선 사용한다.
+    """
     window_start = now - dt.timedelta(hours=hours)
     future_limit = now + dt.timedelta(hours=2)
-    in_window: List[Tuple[Dict[str, Any], float]] = []
+    in_window: List[Tuple[Dict[str, Any], Tuple[float, str, Optional[int], Optional[float], Optional[float]]]] = []
     for it in all_items:
         try:
             pub = parse_iso(it["publishedAt"])
         except Exception:  # noqa: BLE001
             continue
         if window_start <= pub <= future_limit:
-            in_window.append((it, views_per_hour(it["views"], pub, now)))
-    in_window.sort(key=lambda pair: (-pair[1], -int(pair[0]["views"]), pair[0]["videoId"]))
+            in_window.append((it, rising_metrics(it, now, prev_updated_at, prev_views)))
+    in_window.sort(key=lambda pair: (-pair[1][0], -int(pair[0]["views"]), pair[0]["videoId"]))
 
-    def pick(is_short: bool) -> List[Tuple[Dict[str, Any], float]]:
+    def pick(is_short: bool):
         seen = set()
         out = []
-        for it, vph in in_window:
+        for it, metrics in in_window:
             if bool(it.get("isShort")) != is_short or it["videoId"] in seen:
                 continue
             seen.add(it["videoId"])
-            out.append((it, vph))
+            out.append((it, metrics))
             if len(out) >= top_per_type:
                 break
         return out
 
     merged = pick(False) + pick(True)
-    merged.sort(key=lambda pair: (-pair[1], -int(pair[0]["views"]), pair[0]["videoId"]))
+    merged.sort(key=lambda pair: (-pair[1][0], -int(pair[0]["views"]), pair[0]["videoId"]))
     # 리스트용 필드 정리 및 순위 부여 (기본 정렬: 급상승순 = viewsPerHour 내림차순)
     out = []
-    for i, (it, vph) in enumerate(merged, start=1):
+    for i, (it, metrics) in enumerate(merged, start=1):
+        vph, source, delta_views, delta_hours, delta_vph = metrics
         out.append(
             {
                 "rank": i,
@@ -519,6 +598,10 @@ def select_period(
                 "category": it.get("category", ""),
                 "views": int(it["views"]),
                 "viewsPerHour": vph,
+                "viewsPerHourSource": source,
+                "deltaViews": delta_views,
+                "deltaHours": delta_hours,
+                "deltaViewsPerHour": delta_vph,
                 "viewsApprox": bool(it.get("viewsApprox", False)),
                 "publishedAt": to_iso_utc(parse_iso(it["publishedAt"])),
                 "durationSeconds": it.get("durationSeconds"),
@@ -540,6 +623,8 @@ def build_rankings(
     region_results: Dict[str, List[Dict[str, Any]]],
     now: dt.datetime,
     top_per_type: int = TOP_PER_TYPE,
+    prev_updated_at: Optional[dt.datetime] = None,
+    prev_views: Optional[Dict[str, int]] = None,
 ) -> Dict[str, Any]:
     regions: Dict[str, Any] = {}
     for region, results in region_results.items():
@@ -558,7 +643,7 @@ def build_rankings(
             regions[region]["periods"][period] = {
                 "label": PERIOD_LABELS[period],
                 "windowHours": hours,
-                "items": select_period(all_items, now, hours, top_per_type),
+                "items": select_period(all_items, now, hours, top_per_type, prev_updated_at, prev_views),
             }
     return {
         "schemaVersion": SCHEMA_VERSION,
@@ -570,7 +655,8 @@ def build_rankings(
         "remoteFeedUrl": REMOTE_FEED_HINT,
         "basisNote": (
             "국내·국외 주요 공개 채널이 최근 30일 안에 올린 실제 유튜브 영상을 수집해 시간당 조회수 증가 속도(급상승순) 순으로 정렬한 것입니다. "
-            "시간당 조회수 = 조회수 ÷ (업로드 후 경과시간 + 2시간)이며, 앱에서 조회수순으로도 바꿔 볼 수 있습니다. "
+            "시간당 조회수 = 직전 수집본 대비 실제 증가량(증가 조회수 ÷ 경과 시간)이며, 직전 수집본에 없던 신규 영상은 조회수 ÷ (업로드 후 경과시간 + 2시간)으로 계산합니다. "
+            "앱에서 조회수순으로도 바꿔 볼 수 있습니다. "
             "일간은 최근 48시간, 주간은 최근 7일, 월간은 최근 30일 안에 업로드된 영상이 대상이며, "
             "조회수는 수집 시점 기준이라 이후 달라질 수 있습니다. "
             "유료 API 없이 채널 RSS와 공개 채널 페이지에서 수집했습니다."
@@ -623,20 +709,58 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
                 if not isinstance(it.get("views"), int) or it["views"] <= 0:
                     errors.append(f"{tag}: bad views {it.get('views')!r}")
                 vph = it.get("viewsPerHour")
-                vph_ok = not isinstance(vph, bool) and isinstance(vph, (int, float)) and vph > 0
+                source = it.get("viewsPerHourSource")
+                vph_ok = not isinstance(vph, bool) and isinstance(vph, (int, float)) and vph >= 0
+                if not isinstance(vph, bool) and isinstance(vph, (int, float)) and vph < 0:
+                    vph_ok = False
                 if not vph_ok:
                     errors.append(f"{tag}: bad viewsPerHour {vph!r}")
                 elif prev_vph is not None and vph > prev_vph + 1e-9:
                     errors.append(f"{tag}: not sorted by viewsPerHour desc")
                 if vph_ok:
                     prev_vph = vph
+                delta_fields_ok = True
+                if source not in ("delta", "avg"):
+                    delta_fields_ok = False
+                    errors.append(f"{tag}: bad viewsPerHourSource {source!r}")
+                elif source == "delta":
+                    # 직전 수집본 대비 증가량 기반: deltaViews / deltaHours == viewsPerHour
+                    dv = it.get("deltaViews")
+                    dh = it.get("deltaHours")
+                    dvph = it.get("deltaViewsPerHour")
+                    dv_ok = isinstance(dv, int) and not isinstance(dv, bool) and dv >= 0
+                    dh_ok = (
+                        not isinstance(dh, bool)
+                        and isinstance(dh, (int, float))
+                        and dh >= DELTA_MIN_HOURS
+                    )
+                    if not dv_ok:
+                        delta_fields_ok = False
+                        errors.append(f"{tag}: bad deltaViews {dv!r}")
+                    if not dh_ok:
+                        delta_fields_ok = False
+                        errors.append(f"{tag}: bad deltaHours {dh!r}")
+                    if not (dv_ok and dh_ok):
+                        pass
+                    else:
+                        expected_delta = round(dv / float(dh), 1)
+                        if abs(float(dvph if dvph is not None else -1) - expected_delta) > max(0.15, expected_delta * 0.01):
+                            errors.append(f"{tag}: deltaViewsPerHour {dvph!r} != expected {expected_delta}")
+                        if vph_ok and abs(float(vph) - expected_delta) > max(0.15, expected_delta * 0.01):
+                            errors.append(f"{tag}: viewsPerHour {vph} != expected delta {expected_delta}")
+                else:  # avg
+                    if any(it.get(k) is not None for k in ("deltaViews", "deltaHours", "deltaViewsPerHour")):
+                        delta_fields_ok = False
+                        errors.append(f"{tag}: avg item has delta fields")
+                    if vph_ok and not vph > 0:
+                        errors.append(f"{tag}: bad viewsPerHour {vph!r}")
                 try:
                     pub = parse_iso(it.get("publishedAt", ""))
                     now = parse_iso(doc["updatedAt"])
                     delta_h = (now - pub).total_seconds() / 3600
                     if delta_h < -2 or delta_h > PERIOD_HOURS[period] + 0.01:
                         errors.append(f"{tag}: publishedAt outside window ({delta_h:.1f}h)")
-                    if vph_ok and isinstance(it.get("views"), int) and it["views"] > 0:
+                    if source == "avg" and vph_ok and isinstance(it.get("views"), int) and it["views"] > 0:
                         expected = views_per_hour(it["views"], pub, now)
                         if abs(float(vph) - expected) > max(0.15, expected * 0.01):
                             errors.append(f"{tag}: viewsPerHour {vph} != expected {expected}")
@@ -694,6 +818,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--top-per-type", type=int, default=TOP_PER_TYPE)
     ap.add_argument("--min-items", type=int, default=30, help="검증 최소 항목 수(기간별)")
     ap.add_argument("--allow-warn", action="store_true", help="검증 경고가 있어도 저장")
+    ap.add_argument(
+        "--prev",
+        default=str(ROOT / "public" / "rankings.json"),
+        help="직전 수집본 JSON 경로 (잠금 파일 아님, 증가량 계산용. 없으면 평균 속도로 계산)",
+    )
+    ap.add_argument("--no-prev", action="store_true", help="직전 수집본을 무시하고 평균 속도만 사용")
     args = ap.parse_args(argv)
 
     if args.now:
@@ -710,6 +840,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             ROOT / "public" / "rankings.json",
         ]
     )
+
+    prev_updated_at: Optional[dt.datetime] = None
+    prev_views: Dict[str, int] = {}
+    if not args.no_prev:
+        prev_path = Path(args.prev) if args.prev else None
+        prev_updated_at, prev_views = load_previous_snapshot(prev_path)
+        if prev_updated_at is not None:
+            print(
+                f"previous snapshot: {prev_path} updatedAt={to_iso_utc(prev_updated_at)} "
+                f"videos={len(prev_views)} ({(now - prev_updated_at).total_seconds() / 3600.0:.2f}h ago)"
+            )
+        else:
+            print("previous snapshot: none (평균 속도로 계산)")
 
     region_results: Dict[str, List[Dict[str, Any]]] = {}
     for region in ("domestic", "global"):
@@ -740,9 +883,23 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         region_results[region] = results
 
-    doc = build_rankings(region_results, now, top_per_type=args.top_per_type)
+    doc = build_rankings(
+        region_results,
+        now,
+        top_per_type=args.top_per_type,
+        prev_updated_at=prev_updated_at,
+        prev_views=prev_views,
+    )
     summary = summarize(doc)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
+
+    basis_counts: Dict[str, int] = {}
+    for region in ("domestic", "global"):
+        for period in PERIOD_HOURS:
+            for it in doc["regions"][region]["periods"][period]["items"]:
+                key = str(it.get("viewsPerHourSource"))
+                basis_counts[key] = basis_counts.get(key, 0) + 1
+    print("viewsPerHourSource:", json.dumps(basis_counts, ensure_ascii=False))
 
     errors = validate_rankings(doc, min_items=args.min_items)
     if errors:

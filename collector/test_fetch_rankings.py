@@ -306,6 +306,174 @@ class RankingLogicTest(unittest.TestCase):
         self.assertTrue(any("expected" in e for e in errs_mismatch))
 
 
+class DeltaRisingTest(unittest.TestCase):
+    """직전 수집본 대비 실제 증가량(delta) 기반 급상승 속도."""
+
+    def test_rising_metrics_uses_delta_when_snapshot_exists(self):
+        # 2시간 전 스냅샷: 1,000 → 지금 1,500 이면 시간당 250.0
+        item = _mk("DDDDDDDDDDD", 1500, 10)
+        prev_updated = NOW - dt.timedelta(hours=2)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        self.assertEqual(source, "delta")
+        self.assertEqual(vph, 250.0)
+        self.assertEqual(dv, 500)
+        self.assertAlmostEqual(dh, 2.0, places=3)
+        self.assertEqual(dvph, 250.0)
+        # 저장된 deltaViews / deltaHours 로 다시 계산해도 같은 값이어야 한다
+        self.assertEqual(dvph, round(dv / dh, 1))
+
+    def test_rising_metrics_delta_zero_when_views_unchanged(self):
+        item = _mk("DDDDDDDDDDD", 1000, 10)
+        prev_updated = NOW - dt.timedelta(hours=1)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        self.assertEqual(source, "delta")
+        self.assertEqual(vph, 0.0)
+        self.assertEqual(dv, 0)
+        self.assertEqual(dvph, 0.0)
+
+    def test_rising_metrics_falls_back_to_avg_for_new_video(self):
+        # 스냅샷에 없는 신규 영상 → views / (ageHours + 2) 폴백
+        item = _mk("NNNNNNNNNNN", 1000, 8)
+        prev_updated = NOW - dt.timedelta(hours=2)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        self.assertEqual(source, "avg")
+        self.assertEqual(vph, fr.views_per_hour(1000, NOW - dt.timedelta(hours=8), NOW))
+        self.assertIsNone(dv)
+        self.assertIsNone(dh)
+        self.assertIsNone(dvph)
+
+    def test_rising_metrics_falls_back_when_interval_too_short(self):
+        # 0.25시간(15분) 미만 간격이면 delta 를 쓰지 않는다
+        item = _mk("DDDDDDDDDDD", 1500, 10)
+        prev_updated = NOW - dt.timedelta(minutes=10)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        self.assertEqual(source, "avg")
+        self.assertIsNone(dv)
+        self.assertEqual(vph, fr.views_per_hour(1500, NOW - dt.timedelta(hours=10), NOW))
+
+    def test_rising_metrics_falls_back_when_views_decreased(self):
+        # 조회수 보정 등으로 줄어든 경우 증가량이 음수가 되지 않게 평균 속도로 폴백
+        item = _mk("DDDDDDDDDDD", 900, 10)
+        prev_updated = NOW - dt.timedelta(hours=2)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, prev_updated, {"DDDDDDDDDDD": 1000})
+        self.assertEqual(source, "avg")
+        self.assertIsNone(dv)
+        self.assertGreater(vph, 0.0)
+
+    def test_rising_metrics_without_prev_is_avg(self):
+        item = _mk("DDDDDDDDDDD", 1000, 10)
+        vph, source, dv, dh, dvph = fr.rising_metrics(item, NOW, None, {})
+        self.assertEqual(source, "avg")
+        self.assertEqual(vph, fr.views_per_hour(1000, NOW - dt.timedelta(hours=10), NOW))
+        self.assertIsNone(dv)
+
+    def test_load_previous_snapshot_reads_updated_at_and_views(self):
+        import tempfile
+
+        doc = {
+            "updatedAt": fr.to_iso_utc(NOW - dt.timedelta(hours=2)),
+            "regions": {
+                "domestic": {
+                    "periods": {
+                        "daily": {"items": [{"videoId": "AAAAAAAAAAA", "views": 1200}, {"videoId": "BBBBBBBBBBB", "views": 300}]},
+                        "weekly": {"items": [{"videoId": "AAAAAAAAAAA", "views": 1100}]},  # 더 작은 값은 무시(max)
+                    }
+                },
+                "global": {"periods": {"daily": {"items": [{"videoId": "CCCCCCCCCCC", "views": 5000}]}}},
+            },
+        }
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "rankings.json"
+            path.write_text(json.dumps(doc), encoding="utf-8")
+            updated, views = fr.load_previous_snapshot(path)
+        self.assertEqual(fr.to_iso_utc(updated), doc["updatedAt"])
+        self.assertEqual(views, {"AAAAAAAAAAA": 1200, "BBBBBBBBBBB": 300, "CCCCCCCCCCC": 5000})
+
+    def test_load_previous_snapshot_missing_or_broken(self):
+        self.assertEqual(fr.load_previous_snapshot(None), (None, {}))
+        self.assertEqual(fr.load_previous_snapshot(Path("/nonexistent/rankings.json")), (None, {}))
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "rankings.json"
+            path.write_text("{broken", encoding="utf-8")
+            self.assertEqual(fr.load_previous_snapshot(path), (None, {}))
+
+    def test_build_rankings_with_prev_snapshot_uses_delta_and_avg(self):
+        prev_updated = NOW - dt.timedelta(hours=2)
+        prev_views = {
+            "DDDDDDDDDDD": 1000,  # 1,000 → 20,000 (2시간) = 시간당 9,500 → 1위
+            "SSSSSSSSSSS": 500,   # 500 → 1,500 (2시간) = 시간당 500
+            "EEEEEEEEEEE": 4000,  # 4,000 → 4,000 변화 없음 = 0
+        }
+        results = {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                          "items": [
+                              _mk("DDDDDDDDDDD", 20_000, 10),
+                              _mk("NNNNNNNNNNN", 700, 4),  # 신규 영상 → 평균 700/(4+2)=116.7
+                              _mk("EEEEEEEEEEE", 4_000, 20),
+                              _mk("SSSSSSSSSSS", 1_500, 10, is_short=True),
+                          ]}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                        "items": [_mk("GGGGGGGGGGG", 10_000, 3)]}],
+        }
+        doc = fr.build_rankings(results, NOW, top_per_type=10, prev_updated_at=prev_updated, prev_views=prev_views)
+        self.assertEqual(fr.validate_rankings(doc, min_items=1), [])
+        items = doc["regions"]["domestic"]["periods"]["daily"]["items"]
+        by_id = {x["videoId"]: x for x in items}
+        self.assertEqual(by_id["DDDDDDDDDDD"]["viewsPerHourSource"], "delta")
+        self.assertEqual(by_id["DDDDDDDDDDD"]["deltaViews"], 19_000)
+        self.assertEqual(by_id["DDDDDDDDDDD"]["deltaHours"], 2.0)
+        self.assertEqual(by_id["DDDDDDDDDDD"]["deltaViewsPerHour"], 9_500.0)
+        self.assertEqual(by_id["DDDDDDDDDDD"]["viewsPerHour"], 9_500.0)
+        self.assertEqual(by_id["SSSSSSSSSSS"]["viewsPerHourSource"], "delta")
+        self.assertEqual(by_id["SSSSSSSSSSS"]["viewsPerHour"], 500.0)
+        self.assertEqual(by_id["EEEEEEEEEEE"]["viewsPerHourSource"], "delta")
+        self.assertEqual(by_id["EEEEEEEEEEE"]["viewsPerHour"], 0.0)
+        self.assertEqual(by_id["EEEEEEEEEEE"]["deltaViews"], 0)
+        self.assertEqual(by_id["NNNNNNNNNNN"]["viewsPerHourSource"], "avg")
+        self.assertIsNone(by_id["NNNNNNNNNNN"]["deltaViews"])
+        self.assertEqual(by_id["NNNNNNNNNNN"]["viewsPerHour"], 116.7)
+        # 급상승순 정렬: delta 9,500 → 500 → 신규 avg 116.7 → delta 0
+        self.assertEqual([x["videoId"] for x in items], ["DDDDDDDDDDD", "SSSSSSSSSSS", "NNNNNNNNNNN", "EEEEEEEEEEE"])
+        # 국외: 스냅샷에 없음 → 전부 avg
+        g_items = doc["regions"]["global"]["periods"]["daily"]["items"]
+        self.assertTrue(all(x["viewsPerHourSource"] == "avg" for x in g_items))
+
+    def test_validate_rejects_delta_mismatch(self):
+        prev_updated = NOW - dt.timedelta(hours=2)
+        prev_views = {"DDDDDDDDDDD": 1000}
+        results = {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                          "items": [_mk("DDDDDDDDDDD", 20_000, 10)]}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                        "items": [_mk("GGGGGGGGGGG", 10_000, 3)]}],
+        }
+        doc = fr.build_rankings(results, NOW, top_per_type=10, prev_updated_at=prev_updated, prev_views=prev_views)
+        self.assertEqual(fr.validate_rankings(doc, min_items=1), [])
+
+        bad_dv = json.loads(json.dumps(doc))
+        bad_dv["regions"]["domestic"]["periods"]["daily"]["items"][0]["deltaViews"] = 1
+        self.assertTrue(any("deltaViewsPerHour" in e for e in fr.validate_rankings(bad_dv, min_items=1)))
+
+        bad_src = json.loads(json.dumps(doc))
+        bad_src["regions"]["domestic"]["periods"]["daily"]["items"][0]["viewsPerHourSource"] = "weird"
+        self.assertTrue(any("viewsPerHourSource" in e for e in fr.validate_rankings(bad_src, min_items=1)))
+
+        short_dh = json.loads(json.dumps(doc))
+        short_dh["regions"]["domestic"]["periods"]["daily"]["items"][0]["deltaHours"] = 0.1
+        self.assertTrue(any("deltaHours" in e for e in fr.validate_rankings(short_dh, min_items=1)))
+
+        avg_with_delta = json.loads(json.dumps(doc))
+        g = avg_with_delta["regions"]["global"]["periods"]["daily"]["items"][0]
+        g["deltaViews"] = 10
+        self.assertTrue(any("avg item has delta fields" in e for e in fr.validate_rankings(avg_with_delta, min_items=1)))
+
+        missing_source = json.loads(json.dumps(doc))
+        del missing_source["regions"]["domestic"]["periods"]["daily"]["items"][0]["viewsPerHourSource"]
+        self.assertTrue(any("viewsPerHourSource" in e for e in fr.validate_rankings(missing_source, min_items=1)))
+
+
 class ChannelsConfigTest(unittest.TestCase):
     """collector/channels.json 국내 채널이 음악에 쏠리지 않고 장르별로 균형 잡혔는지."""
 
