@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""rankings.json 스키마·정렬·기간·건수 검증 CLI.
+"""rankings.json 스키마·정렬(급상승순=viewsPerHour 내림차순)·기간·건수 검증 CLI.
 
 사용 예:
   python3 collector/validate_rankings.py                 # 번들 assets 검증
@@ -49,7 +49,8 @@ def main() -> int:
                     s = summary[region][period]
                     print(
                         f"  {region:8} {period:7} total={s['total']:3} regular={s['regular']:2} "
-                        f"shorts={s['shorts']:2} channels={s['channels']:2} topViews={s['topViews']:,}"
+                        f"shorts={s['shorts']:2} channels={s['channels']:2} "
+                        f"topViews={s['topViews']:,} topVPH={s['topViewsPerHour']:,.1f}"
                     )
     return 1 if failed else 0
 

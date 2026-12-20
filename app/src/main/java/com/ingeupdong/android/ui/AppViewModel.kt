@@ -8,7 +8,9 @@ import com.ingeupdong.android.data.RankingRepository
 import com.ingeupdong.android.data.RankingsDocument
 import com.ingeupdong.android.data.Region
 import com.ingeupdong.android.data.RemoteFeedResult
+import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.data.VideoType
+import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.pickNewerDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,10 @@ data class RankingUiState(
     val region: Region = Region.DOMESTIC,
     val period: Period = Period.WEEKLY,
     val videoType: VideoType = VideoType.ALL,
+    /** 선택한 카테고리. null 이면 전체. */
+    val category: String? = null,
+    /** 정렬 기준. 기본은 급상승순(시간당 조회수). */
+    val sortOrder: SortOrder = SortOrder.RISING,
     val source: FeedSource = FeedSource.BUNDLED,
     val infoVisible: Boolean = false,
     val message: String? = null,
@@ -63,14 +69,38 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun selectRegion(region: Region) = _state.update { it.copy(region = region) }
-    fun selectPeriod(period: Period) = _state.update { it.copy(period = period) }
-    fun selectVideoType(type: VideoType) = _state.update { it.copy(videoType = type) }
+    fun selectRegion(region: Region) = _state.update {
+        it.copy(region = region, category = validCategory(it.document, region, it.period, it.videoType, it.category))
+    }
+
+    fun selectPeriod(period: Period) = _state.update {
+        it.copy(period = period, category = validCategory(it.document, it.region, period, it.videoType, it.category))
+    }
+
+    fun selectVideoType(type: VideoType) = _state.update {
+        it.copy(videoType = type, category = validCategory(it.document, it.region, it.period, type, it.category))
+    }
+
+    /** 카테고리 선택. null 이면 전체. 이미 선택된 카테고리를 다시 누르면 전체로 돌아간다. */
+    fun selectCategory(category: String?) = _state.update {
+        it.copy(category = if (category != null && category == it.category) null else category)
+    }
+
+    fun selectSortOrder(sortOrder: SortOrder) = _state.update { it.copy(sortOrder = sortOrder) }
     fun openInfo() = _state.update { it.copy(infoVisible = true) }
     fun closeInfo() = _state.update { it.copy(infoVisible = false) }
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     fun refresh() = refreshRemote(manual = true)
+
+    /** 새 선택(지역·기간·영상 구분)에 해당 카테고리가 없으면 전체(null)로 되돌린다. */
+    private fun validCategory(
+        document: RankingsDocument?,
+        region: Region,
+        period: Period,
+        type: VideoType,
+        category: String?,
+    ): String? = category?.takeIf { availableCategories(document, region, period, type).contains(it) }
 
     private fun refreshRemote(manual: Boolean) {
         if (_state.value.refreshing) return
@@ -88,6 +118,9 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
                             source = FeedSource.REMOTE,
                             refreshing = false,
                             loading = false,
+                            category = validCategory(
+                                result.document, it.region, it.period, it.videoType, it.category,
+                            ),
                             message = if (manual) "최신 데이터로 새로고침했습니다." else it.message,
                         )
                     }

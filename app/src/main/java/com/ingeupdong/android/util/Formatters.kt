@@ -49,6 +49,38 @@ fun formatViewsKr(views: Long): String {
     }
 }
 
+/**
+ * 시간당 조회수 증가 속도(급상승 지표)를 한국식으로 표시한다.
+ *   15000 -> "시간당 1.5만회" / 123450 -> "시간당 12만회" / 1_234_567 -> "시간당 123만회"
+ *   9800 -> "시간당 9,800회" / 150_000_000 -> "시간당 1.5억회"
+ */
+fun formatViewsPerHourKr(viewsPerHour: Double): String {
+    if (viewsPerHour <= 0.0) return ""
+    val prefix = "시간당 "
+    return when {
+        viewsPerHour >= 100_000_000.0 -> prefix + trimOneDecimal(viewsPerHour / 100_000_000.0) + "억회"
+        viewsPerHour >= 10_000.0 -> {
+            val man = viewsPerHour / 10_000.0
+            prefix + if (man >= 10.0) String.format(Locale.KOREA, "%,d만회", man.roundToLong())
+            else trimOneDecimal(man) + "만회"
+        }
+
+        else -> {
+            val rounded = viewsPerHour.roundToLong()
+            prefix + when {
+                rounded >= 10_000L -> {
+                    val man = rounded / 10_000.0
+                    if (man >= 10.0) String.format(Locale.KOREA, "%,d만회", man.roundToLong())
+                    else trimOneDecimal(man) + "만회"
+                }
+
+                rounded >= 10L -> String.format(Locale.KOREA, "%,d회", rounded)
+                else -> trimOneDecimal(viewsPerHour) + "회"
+            }
+        }
+    }
+}
+
 /** 업로드 시각을 "3일 전" 같은 상대 표기로 (오래된 영상은 "12월 3일"). */
 fun formatPublishedKr(publishedAtIso: String, now: Instant = Instant.now()): String {
     val published = parseInstantOrNull(publishedAtIso) ?: return ""

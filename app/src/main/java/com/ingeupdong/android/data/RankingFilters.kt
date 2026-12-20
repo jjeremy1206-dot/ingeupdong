@@ -20,22 +20,75 @@ enum class VideoType(val key: String, val label: String) {
     SHORTS("shorts", "쇼츠"),
 }
 
+/** 정렬 기준: 급상승순(시간당 조회수, 기본) | 조회수순(누적 조회수) */
+enum class SortOrder(val key: String, val label: String) {
+    RISING("rising", "급상승순"),
+    VIEWS("views", "조회수순"),
+}
+
+private fun matchesType(item: RankingItem, type: VideoType): Boolean = when (type) {
+    VideoType.ALL -> true
+    VideoType.REGULAR -> !item.isShort
+    VideoType.SHORTS -> item.isShort
+}
+
 /**
- * 현재 선택(국내/국외 · 주간/월간/일간 · 전체/일반 영상/쇼츠)에 맞는 랭킹 목록을 돌려준다.
- * 목록은 이미 조회수 내림차순으로 정렬돼 있고, 화면에는 이 순서대로 1, 2, 3... 순위를 매긴다.
+ * 현재 선택(국내/국외 · 주간/월간/일간 · 전체/일반 영상/쇼츠 · 카테고리)에 맞는 랭킹 목록을 돌려준다.
+ * 기본 정렬(급상승순)은 시간당 조회수(viewsPerHour) 내림차순, 조회수순은 누적 조회수(views) 내림차순.
+ * 화면에는 이 순서대로 1, 2, 3... 순위를 매긴다.
  */
 fun selectRankings(
     document: RankingsDocument?,
     region: Region,
     period: Period,
     type: VideoType,
+    category: String? = null,
+    sortOrder: SortOrder = SortOrder.RISING,
 ): List<RankingItem> {
     val items = document?.regions?.get(region.key)?.periods?.get(period.key)?.items ?: return emptyList()
-    return when (type) {
-        VideoType.ALL -> items
-        VideoType.REGULAR -> items.filter { !it.isShort }
-        VideoType.SHORTS -> items.filter { it.isShort }
+    val filtered = items.filter { item ->
+        matchesType(item, type) && (category == null || item.category == category)
     }
+    return when (sortOrder) {
+        SortOrder.RISING -> {
+            // viewsPerHour 가 없는 예전 데이터는 조회수순으로 자연스럽게 대체한다.
+            if (filtered.any { it.viewsPerHour > 0.0 }) {
+                filtered.sortedWith(
+                    compareByDescending<RankingItem> { it.viewsPerHour }
+                        .thenByDescending { it.views }
+                        .thenBy { it.videoId },
+                )
+            } else {
+                filtered.sortedWith(compareByDescending<RankingItem> { it.views }.thenBy { it.videoId })
+            }
+        }
+
+        SortOrder.VIEWS -> filtered.sortedWith(
+            compareByDescending<RankingItem> { it.views }
+                .thenByDescending { it.viewsPerHour }
+                .thenBy { it.videoId },
+        )
+    }
+}
+
+/** 현재 선택(국내/국외 · 기간 · 영상 구분)의 데이터에 있는 카테고리 목록. 항목이 많은 순서. */
+fun availableCategories(
+    document: RankingsDocument?,
+    region: Region,
+    period: Period,
+    type: VideoType,
+): List<String> {
+    val items = document?.regions?.get(region.key)?.periods?.get(period.key)?.items ?: return emptyList()
+    return items
+        .asSequence()
+        .filter { matchesType(it, type) }
+        .map { it.category.trim() }
+        .filter { it.isNotEmpty() }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .map { it.key }
 }
 
 /** 선택한 국내/국외·기간의 (전체, 일반 영상, 쇼츠) 개수. */

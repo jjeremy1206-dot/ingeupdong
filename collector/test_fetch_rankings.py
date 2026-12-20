@@ -10,6 +10,7 @@ import datetime as dt
 import json
 import sys
 import unittest
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -137,6 +138,14 @@ class ParseHelpersTest(unittest.TestCase):
         self.assertIsNotNone(pub)
         self.assertGreater((NOW - pub).total_seconds(), 30 * 24 * 3600)
 
+    def test_views_per_hour_formula(self):
+        # views / max(ageHours + 2.0, 2.0), 소수 첫째 자리 반올림
+        self.assertEqual(fr.views_per_hour(100_000, NOW - dt.timedelta(hours=8), NOW), 10_000.0)
+        self.assertEqual(fr.views_per_hour(1_000, NOW - dt.timedelta(hours=10), NOW), 83.3)
+        # 업로드 직후·미래 표시라도 분모는 최소 2시간
+        self.assertEqual(fr.views_per_hour(100_000, NOW, NOW), 50_000.0)
+        self.assertEqual(fr.views_per_hour(100_000, NOW + dt.timedelta(hours=1), NOW), 50_000.0)
+
 
 class RssAndPageParseTest(unittest.TestCase):
     def test_parse_rss(self):
@@ -201,14 +210,19 @@ class RankingLogicTest(unittest.TestCase):
             _mk("EEEEEEEEEEE", 2000, 5, is_short=True),
         ]
         daily = fr.select_period(items, NOW, fr.PERIOD_HOURS["daily"], top_per_type=10)
-        self.assertEqual([x["videoId"] for x in daily], ["BBBBBBBBBBB", "EEEEEEEEEEE", "AAAAAAAAAAA"])
+        # 기본 정렬: 급상승순(viewsPerHour 내림차순)
+        #   E 2000/(5+2)=285.7 · B 5000/(30+2)=156.2 · A 1000/(10+2)=83.3 · C 3000/(200+2)=14.9
+        self.assertEqual([x["videoId"] for x in daily], ["EEEEEEEEEEE", "BBBBBBBBBBB", "AAAAAAAAAAA"])
+        self.assertEqual([x["viewsPerHour"] for x in daily], [285.7, 156.2, 83.3])
+        self.assertEqual(daily[1]["views"], 5000)
         weekly = fr.select_period(items, NOW, fr.PERIOD_HOURS["weekly"], top_per_type=10)
-        self.assertEqual([x["videoId"] for x in weekly], ["BBBBBBBBBBB", "EEEEEEEEEEE", "AAAAAAAAAAA"])
+        self.assertEqual([x["videoId"] for x in weekly], ["EEEEEEEEEEE", "BBBBBBBBBBB", "AAAAAAAAAAA"])
         monthly = fr.select_period(items, NOW, fr.PERIOD_HOURS["monthly"], top_per_type=10)
         self.assertEqual(
             [x["videoId"] for x in monthly],
-            ["BBBBBBBBBBB", "CCCCCCCCCCC", "EEEEEEEEEEE", "AAAAAAAAAAA"],
+            ["EEEEEEEEEEE", "BBBBBBBBBBB", "AAAAAAAAAAA", "CCCCCCCCCCC"],
         )
+        self.assertEqual([x["viewsPerHour"] for x in monthly], [285.7, 156.2, 83.3, 14.9])
         self.assertEqual([x["rank"] for x in monthly], [1, 2, 3, 4])
         # URL / durationText 생성 확인
         short = next(x for x in monthly if x["isShort"])
@@ -217,6 +231,9 @@ class RankingLogicTest(unittest.TestCase):
         video = next(x for x in monthly if x["videoId"] == "BBBBBBBBBBB")
         self.assertEqual(video["url"], "https://www.youtube.com/watch?v=BBBBBBBBBBB")
         self.assertEqual(video["durationText"], "2:00")
+        # 조회수순으로 다시 세우면 총 조회수 내림차순
+        by_views = sorted(monthly, key=lambda x: -x["views"])
+        self.assertEqual([x["videoId"] for x in by_views], ["BBBBBBBBBBB", "CCCCCCCCCCC", "EEEEEEEEEEE", "AAAAAAAAAAA"])
 
     def test_select_period_top_per_type(self):
         items = []
@@ -229,9 +246,21 @@ class RankingLogicTest(unittest.TestCase):
         regular = [x for x in out if not x["isShort"]]
         self.assertEqual(len(shorts), 3)
         self.assertEqual(len(regular), 3)
-        # 조회수 내림차순
-        views = [x["views"] for x in out]
-        self.assertEqual(views, sorted(views, reverse=True))
+        # 급상승순(시간당 조회수) 내림차순
+        vph = [x["viewsPerHour"] for x in out]
+        self.assertEqual(vph, sorted(vph, reverse=True))
+        self.assertTrue(all(v > 0 for v in vph))
+
+    def test_select_period_prefers_rising_over_total_views(self):
+        items = [
+            _mk("HHHHHHHHHHH", 1_000_000, 40),  # 오래됐지만 총 조회수는 높음: 1,000,000/42 = 23,809.5
+            _mk("RRRRRRRRRRR", 200_000, 3),     # 최근에 빠르게 오름: 200,000/5 = 40,000.0
+        ]
+        out = fr.select_period(items, NOW, 24 * 7, top_per_type=10)
+        self.assertEqual([x["videoId"] for x in out], ["RRRRRRRRRRR", "HHHHHHHHHHH"])
+        self.assertEqual([x["viewsPerHour"] for x in out], [40_000.0, 23_809.5])
+        # 총 조회수는 그대로 유지되어 조회수순 전환 가능
+        self.assertEqual(sorted(x["views"] for x in out), [200_000, 1_000_000])
 
     def test_build_and_validate_synthetic(self):
         results = {
@@ -257,6 +286,46 @@ class RankingLogicTest(unittest.TestCase):
         self.assertTrue(any("bad views" in e for e in errs))
         self.assertTrue(any("bad watch url" in e or "bad shorts url" in e for e in errs))
 
+        # viewsPerHour 누락·음수 검출
+        no_vph = json.loads(json.dumps(doc))
+        no_vph["regions"]["domestic"]["periods"]["daily"]["items"][0].pop("viewsPerHour")
+        errs_vph = fr.validate_rankings(no_vph, min_items=30)
+        self.assertTrue(any("bad viewsPerHour" in e for e in errs_vph))
+
+        # 급상승순 정렬이 깨진 경우 검출
+        unsorted = json.loads(json.dumps(doc))
+        d_items = unsorted["regions"]["domestic"]["periods"]["daily"]["items"]
+        d_items[3], d_items[4] = d_items[4], d_items[3]
+        errs_sort = fr.validate_rankings(unsorted, min_items=30)
+        self.assertTrue(any("not sorted by viewsPerHour desc" in e for e in errs_sort))
+
+        # viewsPerHour 값이 공식과 다른 경우 검출
+        mismatch = json.loads(json.dumps(doc))
+        mismatch["regions"]["domestic"]["periods"]["daily"]["items"][0]["viewsPerHour"] = 999_999.0
+        errs_mismatch = fr.validate_rankings(mismatch, min_items=30)
+        self.assertTrue(any("expected" in e for e in errs_mismatch))
+
+
+class ChannelsConfigTest(unittest.TestCase):
+    """collector/channels.json 국내 채널이 음악에 쏠리지 않고 장르별로 균형 잡혔는지."""
+
+    def test_domestic_channels_balanced(self):
+        doc = json.loads((HERE / "channels.json").read_text(encoding="utf-8"))
+        domestic = doc["domestic"]
+        self.assertGreaterEqual(len(domestic), 110)
+        ids = [c["id"] for c in domestic]
+        self.assertEqual(len(ids), len(set(ids)))
+        cats = Counter(c["category"] for c in domestic)
+        # 음악(아이돌 뮤비) 비중은 15% 이하로 제한
+        self.assertLessEqual(cats["음악"] / len(domestic), 0.15, f"music channels: {cats['음악']}/{len(domestic)}")
+        for cat in ("음악", "예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타"):
+            self.assertIn(cat, cats)
+        for cat in ("예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타"):
+            self.assertGreaterEqual(cats[cat], 10, f"{cat}: {cats[cat]}")
+        # 국내/국외 채널 ID 중복 없음
+        global_ids = {c["id"] for c in doc["global"]}
+        self.assertFalse(set(ids) & global_ids)
+
 
 class BundledDataTest(unittest.TestCase):
     """앱에 번들되는 실제 rankings.json 스키마 검증."""
@@ -274,7 +343,25 @@ class BundledDataTest(unittest.TestCase):
                 self.assertGreaterEqual(s["total"], 50, f"{region}.{period} total")
                 self.assertGreaterEqual(s["regular"], 30, f"{region}.{period} regular")
                 self.assertGreaterEqual(s["shorts"], 30, f"{region}.{period} shorts")
+                # 기본 정렬: 급상승순(viewsPerHour 내림차순)
+                items = doc["regions"][region]["periods"][period]["items"]
+                vphs = [x["viewsPerHour"] for x in items]
+                self.assertEqual(vphs, sorted(vphs, reverse=True), f"{region}.{period} viewsPerHour sort")
+                self.assertTrue(all(v > 0 for v in vphs), f"{region}.{period} viewsPerHour > 0")
         self.assertTrue((ROOT / "public" / "rankings.json").exists())
+
+    def test_domestic_music_share_is_moderate(self):
+        """국내 랭킹이 음악(아이돌 뮤비)에 과도하게 쏠리지 않았는지."""
+        path = ROOT / "app" / "src" / "main" / "assets" / "rankings.json"
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        for period in ("weekly", "monthly"):
+            items = doc["regions"]["domestic"]["periods"][period]["items"]
+            music = sum(1 for x in items if x["category"] == "음악")
+            self.assertLessEqual(music / len(items), 0.4, f"domestic.{period} music items {music}/{len(items)}")
+        # 국내 상위권에 여러 카테고리가 고르게 보이는지
+        weekly = doc["regions"]["domestic"]["periods"]["weekly"]["items"]
+        cats = {x["category"] for x in weekly}
+        self.assertGreaterEqual(len(cats), 4, f"domestic.weekly categories: {sorted(cats)}")
 
 
 if __name__ == "__main__":

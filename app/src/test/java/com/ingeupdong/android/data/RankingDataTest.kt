@@ -51,15 +51,34 @@ class RankingDataTest {
     }
 
     @Test
-    fun bundledAsset_sortedByViewsAndUrlsMatchType() {
+    fun bundledAsset_sortedByRisingAndUrlsMatchType() {
         val doc = parseRankings(bundledJson)!!
         for (region in Region.entries) {
             for (period in Period.entries) {
                 val items = selectRankings(doc, region, period, VideoType.ALL)
-                val sorted = items.sortedByDescending { it.views }
-                assertEquals(sorted.map { it.videoId }, items.map { it.videoId })
+                // 기본 정렬: 급상승순(시간당 조회수 내림차순)
+                val sortedByRising = items.sortedWith(
+                    compareByDescending<RankingItem> { it.viewsPerHour }
+                        .thenByDescending { it.views }
+                        .thenBy { it.videoId },
+                )
+                assertEquals("$region/$period rising order", sortedByRising.map { it.videoId }, items.map { it.videoId })
+
+                // 조회수순 전환: 누적 조회수 내림차순
+                val byViews = selectRankings(doc, region, period, VideoType.ALL, sortOrder = SortOrder.VIEWS)
+                val sortedByViews = items.sortedWith(
+                    compareByDescending<RankingItem> { it.views }
+                        .thenByDescending { it.viewsPerHour }
+                        .thenBy { it.videoId },
+                )
+                assertEquals("$region/$period views order", sortedByViews.map { it.videoId }, byViews.map { it.videoId })
+
+                // 정렬 기준이 다르면 순서도 실제로 달라야 한다(같은 데이터를 단순 재정렬한 것이 아님)
+                assertTrue(items.map { it.views } != items.map { it.views }.sortedDescending() || items.size < 3)
+
                 for (item in items) {
                     assertTrue(item.views > 0)
+                    assertTrue("$region/$period viewsPerHour", item.viewsPerHour > 0.0)
                     assertTrue(item.title.isNotBlank())
                     assertTrue(item.channelName.isNotBlank())
                     if (item.isShort) {
@@ -68,6 +87,47 @@ class RankingDataTest {
                         assertEquals("https://www.youtube.com/watch?v=${item.videoId}", item.url)
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    fun bundledAsset_categoryFilterCoversEveryCategory() {
+        val doc = parseRankings(bundledJson)!!
+        for (region in Region.entries) {
+            for (period in Period.entries) {
+                val categories = availableCategories(doc, region, period, VideoType.ALL)
+                assertTrue("$region/$period categories: $categories", categories.size >= 4)
+                assertEquals(categories.size, categories.distinct().size)
+                val all = selectRankings(doc, region, period, VideoType.ALL)
+                // 카테고리별 항목 수 합이 전체와 같고, 많은 순서로 정렬된다
+                val counts = categories.map { c -> all.count { it.category == c } }
+                assertEquals(counts, counts.sortedDescending())
+                assertEquals(all.size, counts.sum())
+
+                for (category in categories) {
+                    val filtered = selectRankings(doc, region, period, VideoType.ALL, category = category)
+                    assertTrue(filtered.isNotEmpty())
+                    assertTrue(filtered.all { it.category == category })
+                    val vphs = filtered.map { it.viewsPerHour }
+                    assertEquals(vphs, vphs.sortedDescending())
+                    // 카테고리 + 조회수순 조합
+                    val byViews = selectRankings(
+                        doc, region, period, VideoType.ALL, category = category, sortOrder = SortOrder.VIEWS,
+                    )
+                    assertEquals(filtered.size, byViews.size)
+                    assertTrue(byViews.all { it.category == category })
+                    val views = byViews.map { it.views }
+                    assertEquals(views, views.sortedDescending())
+                }
+                // 영상 구분 + 카테고리 조합
+                val first = categories.first()
+                val regular = selectRankings(doc, region, period, VideoType.REGULAR, category = first)
+                assertTrue(regular.all { !it.isShort && it.category == first })
+                val shorts = selectRankings(doc, region, period, VideoType.SHORTS, category = first)
+                assertTrue(shorts.all { it.isShort && it.category == first })
+                // 없는 카테고리는 빈 목록
+                assertTrue(selectRankings(doc, region, period, VideoType.ALL, category = "없는 카테고리").isEmpty())
             }
         }
     }
@@ -99,5 +159,7 @@ class RankingDataTest {
         assertEquals(listOf("weekly", "monthly", "daily"), Period.entries.map { it.key })
         assertEquals(listOf("전체", "일반 영상", "쇼츠"), VideoType.entries.map { it.label })
         assertEquals(Period.WEEKLY, Period.entries.first())
+        assertEquals(listOf("급상승순", "조회수순"), SortOrder.entries.map { it.label })
+        assertEquals(SortOrder.RISING, SortOrder.entries.first())
     }
 }

@@ -464,41 +464,51 @@ def to_iso_utc(ts: dt.datetime) -> str:
     return ts.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def views_per_hour(views: int, published_at: dt.datetime, now: dt.datetime) -> float:
+    """시간당 조회수 증가 속도(급상승 지표): views / max(경과시간 + 2.0, 2.0), 소수 첫째 자리 반올림.
+
+    갓 올라온 영상의 분모가 0에 가까워 과도하게 커지지 않도록 최소 2시간을 더한다.
+    """
+    age_hours = (now - published_at).total_seconds() / 3600.0
+    return round(int(views) / max(age_hours + 2.0, 2.0), 1)
+
+
 def select_period(
     all_items: Iterable[Dict[str, Any]],
     now: dt.datetime,
     hours: int,
     top_per_type: int = TOP_PER_TYPE,
 ) -> List[Dict[str, Any]]:
-    """기간 창 안의 영상 중 일반/쇼츠 각각 상위 N개를 뽑아 조회수 내림차순으로 합친다."""
+    """기간 창 안의 영상 중 일반/쇼츠 각각 급상승순(시간당 조회수) 상위 N개를 뽑아 합친다."""
     window_start = now - dt.timedelta(hours=hours)
     future_limit = now + dt.timedelta(hours=2)
-    in_window = []
+    in_window: List[Tuple[Dict[str, Any], float]] = []
     for it in all_items:
         try:
             pub = parse_iso(it["publishedAt"])
         except Exception:  # noqa: BLE001
             continue
         if window_start <= pub <= future_limit:
-            in_window.append(it)
-    in_window.sort(key=lambda x: (-int(x["views"]), x["videoId"]))
+            in_window.append((it, views_per_hour(it["views"], pub, now)))
+    in_window.sort(key=lambda pair: (-pair[1], -int(pair[0]["views"]), pair[0]["videoId"]))
 
-    def pick(is_short: bool) -> List[Dict[str, Any]]:
+    def pick(is_short: bool) -> List[Tuple[Dict[str, Any], float]]:
         seen = set()
         out = []
-        for it in in_window:
+        for it, vph in in_window:
             if bool(it.get("isShort")) != is_short or it["videoId"] in seen:
                 continue
             seen.add(it["videoId"])
-            out.append(it)
+            out.append((it, vph))
             if len(out) >= top_per_type:
                 break
         return out
 
     merged = pick(False) + pick(True)
-    merged.sort(key=lambda x: (-int(x["views"]), x["videoId"]))
+    merged.sort(key=lambda pair: (-pair[1], -int(pair[0]["views"]), pair[0]["videoId"]))
+    # 리스트용 필드 정리 및 순위 부여 (기본 정렬: 급상승순 = viewsPerHour 내림차순)
     out = []
-    for i, it in enumerate(merged, start=1):
+    for i, (it, vph) in enumerate(merged, start=1):
         out.append(
             {
                 "rank": i,
@@ -508,6 +518,7 @@ def select_period(
                 "channelName": it["channelName"],
                 "category": it.get("category", ""),
                 "views": int(it["views"]),
+                "viewsPerHour": vph,
                 "viewsApprox": bool(it.get("viewsApprox", False)),
                 "publishedAt": to_iso_utc(parse_iso(it["publishedAt"])),
                 "durationSeconds": it.get("durationSeconds"),
@@ -558,7 +569,8 @@ def build_rankings(
         "sourceUrl": SOURCE_URL,
         "remoteFeedUrl": REMOTE_FEED_HINT,
         "basisNote": (
-            "국내·국외 주요 공개 채널이 최근 30일 안에 올린 실제 유튜브 영상을 수집해 조회수 순으로 정렬한 것입니다. "
+            "국내·국외 주요 공개 채널이 최근 30일 안에 올린 실제 유튜브 영상을 수집해 시간당 조회수 증가 속도(급상승순) 순으로 정렬한 것입니다. "
+            "시간당 조회수 = 조회수 ÷ (업로드 후 경과시간 + 2시간)이며, 앱에서 조회수순으로도 바꿔 볼 수 있습니다. "
             "일간은 최근 48시간, 주간은 최근 7일, 월간은 최근 30일 안에 업로드된 영상이 대상이며, "
             "조회수는 수집 시점 기준이라 이후 달라질 수 있습니다. "
             "유료 API 없이 채널 RSS와 공개 채널 페이지에서 수집했습니다."
@@ -592,7 +604,7 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
             items = p.get("items") or []
             if len(items) < min_items:
                 errors.append(f"{region}.{period}: only {len(items)} items (< {min_items})")
-            prev_views = None
+            prev_vph = None
             seen = set()
             for i, it in enumerate(items, start=1):
                 tag = f"{region}.{period}[{i}]"
@@ -610,15 +622,24 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
                     errors.append(f"{tag}: empty channelName")
                 if not isinstance(it.get("views"), int) or it["views"] <= 0:
                     errors.append(f"{tag}: bad views {it.get('views')!r}")
-                if prev_views is not None and it["views"] > prev_views:
-                    errors.append(f"{tag}: not sorted by views desc")
-                prev_views = it["views"]
+                vph = it.get("viewsPerHour")
+                vph_ok = not isinstance(vph, bool) and isinstance(vph, (int, float)) and vph > 0
+                if not vph_ok:
+                    errors.append(f"{tag}: bad viewsPerHour {vph!r}")
+                elif prev_vph is not None and vph > prev_vph + 1e-9:
+                    errors.append(f"{tag}: not sorted by viewsPerHour desc")
+                if vph_ok:
+                    prev_vph = vph
                 try:
                     pub = parse_iso(it.get("publishedAt", ""))
                     now = parse_iso(doc["updatedAt"])
                     delta_h = (now - pub).total_seconds() / 3600
                     if delta_h < -2 or delta_h > PERIOD_HOURS[period] + 0.01:
                         errors.append(f"{tag}: publishedAt outside window ({delta_h:.1f}h)")
+                    if vph_ok and isinstance(it.get("views"), int) and it["views"] > 0:
+                        expected = views_per_hour(it["views"], pub, now)
+                        if abs(float(vph) - expected) > max(0.15, expected * 0.01):
+                            errors.append(f"{tag}: viewsPerHour {vph} != expected {expected}")
                 except Exception:  # noqa: BLE001
                     errors.append(f"{tag}: bad publishedAt {it.get('publishedAt')!r}")
                 if not isinstance(it.get("isShort"), bool):
@@ -639,8 +660,8 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
     return errors
 
 
-def summarize(doc: Dict[str, Any]) -> Dict[str, Dict[str, Dict[str, int]]]:
-    summary: Dict[str, Dict[str, Dict[str, int]]] = {}
+def summarize(doc: Dict[str, Any]) -> Dict[str, Dict[str, Dict[str, Any]]]:
+    summary: Dict[str, Dict[str, Dict[str, Any]]] = {}
     for region in ("domestic", "global"):
         summary[region] = {}
         for period in PERIOD_HOURS:
@@ -654,6 +675,7 @@ def summarize(doc: Dict[str, Any]) -> Dict[str, Dict[str, Dict[str, int]]]:
                 "shorts": len(shorts),
                 "channels": len(channels),
                 "topViews": items[0]["views"] if items else 0,
+                "topViewsPerHour": items[0].get("viewsPerHour", 0) if items else 0,
             }
     return summary
 

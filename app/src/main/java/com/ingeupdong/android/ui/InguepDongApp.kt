@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -62,12 +65,14 @@ import com.ingeupdong.android.data.Period
 import com.ingeupdong.android.data.RankingItem
 import com.ingeupdong.android.data.RankingsDocument
 import com.ingeupdong.android.data.Region
+import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.data.VideoType
+import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.channelCount
-import com.ingeupdong.android.data.countByType
 import com.ingeupdong.android.data.selectRankings
+import com.ingeupdong.android.ui.components.CompactChip
 import com.ingeupdong.android.ui.components.RankingCard
-import com.ingeupdong.android.ui.components.SelectChip
+import com.ingeupdong.android.ui.components.SortToggle
 import com.ingeupdong.android.ui.theme.IngeupColors
 import com.ingeupdong.android.util.formatUpdatedAtKr
 import com.ingeupdong.android.util.formatUpdatedShortKr
@@ -96,18 +101,14 @@ fun InguepDongApp(viewModel: RankingViewModel = viewModel()) {
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
+            // 상단 고정 영역은 로고 헤더와 국내|국외 세그먼트뿐 — 나머지 필터는 목록 머리말에 넣어
+            // 아래로 스크롤하면 접히고 본문 카드가 화면을 넓게 쓴다.
             HeaderBar(
                 refreshing = state.refreshing,
                 onRefresh = viewModel::refresh,
                 onInfo = viewModel::openInfo,
             )
             RegionSegment(selected = state.region, onSelect = viewModel::selectRegion)
-            FilterSection(
-                period = state.period,
-                videoType = state.videoType,
-                onPeriod = viewModel::selectPeriod,
-                onVideoType = viewModel::selectVideoType,
-            )
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     state.loading && state.document == null -> {
@@ -129,6 +130,10 @@ fun InguepDongApp(viewModel: RankingViewModel = viewModel()) {
                             document = state.document!!,
                             onItemClick = { item -> openYouTube(context, item) },
                             onInfo = viewModel::openInfo,
+                            onPeriod = viewModel::selectPeriod,
+                            onVideoType = viewModel::selectVideoType,
+                            onCategory = viewModel::selectCategory,
+                            onSortOrder = viewModel::selectSortOrder,
                         )
                     }
                 }
@@ -150,34 +155,35 @@ private fun HeaderBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             painter = painterResource(R.drawable.ic_brand_logo),
             contentDescription = "인급동 로고",
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(11.dp)),
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp)),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(9.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "인급동",
-                fontSize = 22.sp,
+                fontSize = 20.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = IngeupColors.Ink,
             )
             Text(
                 text = "유튜브 인기 급상승 랭킹",
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 color = IngeupColors.SubInk,
             )
         }
-        IconButton(onClick = onRefresh, enabled = !refreshing) {
+        IconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.size(40.dp)) {
             if (refreshing) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     strokeWidth = 2.dp,
                     color = IngeupColors.Coral,
                 )
@@ -189,7 +195,7 @@ private fun HeaderBar(
                 )
             }
         }
-        IconButton(onClick = onInfo) {
+        IconButton(onClick = onInfo, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = Icons.Rounded.Info,
                 contentDescription = "정보 및 데이터 기준",
@@ -207,80 +213,28 @@ private fun RegionSegment(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(IngeupColors.CoralSoft)
-            .padding(4.dp),
+            .padding(3.dp),
     ) {
         Region.entries.forEach { region ->
             val isSelected = region == selected
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(9.dp))
                     .background(if (isSelected) IngeupColors.Coral else Color.Transparent)
                     .clickable { onSelect(region) }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 7.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = region.label,
                     color = if (isSelected) Color.White else IngeupColors.SubInk,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterSection(
-    period: Period,
-    videoType: VideoType,
-    onPeriod: (Period) -> Unit,
-    onVideoType: (VideoType) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "기간",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = IngeupColors.SubInk,
-                modifier = Modifier.width(38.dp),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Period.entries.forEach { p ->
-                    SelectChip(
-                        text = p.label,
-                        selected = p == period,
-                        onClick = { onPeriod(p) },
-                    )
-                }
-            }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "영상",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = IngeupColors.SubInk,
-                modifier = Modifier.width(38.dp),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VideoType.entries.forEach { t ->
-                    SelectChip(
-                        text = t.label,
-                        selected = t == videoType,
-                        onClick = { onVideoType(t) },
-                    )
-                }
             }
         }
     }
@@ -292,59 +246,109 @@ private fun RankingList(
     document: RankingsDocument,
     onItemClick: (RankingItem) -> Unit,
     onInfo: () -> Unit,
+    onPeriod: (Period) -> Unit,
+    onVideoType: (VideoType) -> Unit,
+    onCategory: (String?) -> Unit,
+    onSortOrder: (SortOrder) -> Unit,
 ) {
-    val items = selectRankings(document, state.region, state.period, state.videoType)
-    val counts = countByType(document, state.region, state.period)
+    val items = selectRankings(
+        document, state.region, state.period, state.videoType, state.category, state.sortOrder,
+    )
+    val categories = availableCategories(document, state.region, state.period, state.videoType)
+    val listState = rememberLazyListState()
 
-    if (items.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                text = "이 조건의 랭킹 영상이 아직 없어요.",
-                color = IngeupColors.SubInk,
-                fontSize = 14.sp,
-            )
-        }
-        return
-    }
+    // 국내/국외를 바꾸면 목록 맨 위(필터 머리말)부터 다시 보여 준다.
+    LaunchedEffect(state.region) { listState.scrollToItem(0) }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item(key = "summary_${state.region.key}_${state.period.key}") {
+        item(key = "filters_${state.region.key}") {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CompactChipRow(label = "기간") {
+                    Period.entries.forEach { p ->
+                        CompactChip(
+                            text = p.label,
+                            selected = p == state.period,
+                            onClick = { onPeriod(p) },
+                        )
+                    }
+                }
+                CompactChipRow(label = "영상") {
+                    VideoType.entries.forEach { t ->
+                        CompactChip(
+                            text = t.label,
+                            selected = t == state.videoType,
+                            onClick = { onVideoType(t) },
+                        )
+                    }
+                }
+                CategoryChipRow(
+                    categories = categories,
+                    selected = state.category,
+                    onSelect = onCategory,
+                )
+            }
+        }
+        item(key = "summary_${state.region.key}_${state.period.key}_${state.videoType.key}_${state.category ?: "all"}") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "${state.region.label} ${state.period.label} · 전체 ${counts.first}개 (일반 ${counts.second} · 쇼츠 ${counts.third})",
-                    color = IngeupColors.SubInk,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${formatUpdatedShortKr(document.updatedAt)} 기준",
-                    color = IngeupColors.SubInk,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    val categoryLabel = state.category ?: "전체"
+                    Text(
+                        text = "${state.region.label} ${state.period.label} · $categoryLabel ${items.size}개",
+                        color = IngeupColors.Ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "일반 ${items.count { !it.isShort }} · 쇼츠 ${items.count { it.isShort }} · " +
+                            "${formatUpdatedShortKr(document.updatedAt)} 기준",
+                        color = IngeupColors.SubInk,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                SortToggle(selected = state.sortOrder, onSelect = onSortOrder)
             }
         }
-        itemsIndexed(
-            items = items,
-            key = { _, item -> "${state.region.key}_${state.period.key}_${state.videoType.key}_${item.videoId}" },
-        ) { index, item ->
-            RankingCard(
-                rank = index + 1,
-                item = item,
-                onClick = onItemClick,
-            )
+        if (items.isEmpty()) {
+            item(key = "empty_${state.region.key}_${state.period.key}_${state.videoType.key}_${state.category ?: "all"}") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "이 조건의 랭킹 영상이 아직 없어요.",
+                        color = IngeupColors.SubInk,
+                        fontSize = 14.sp,
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(
+                items = items,
+                key = { _, item -> "${state.region.key}_${state.period.key}_${state.videoType.key}_${item.videoId}" },
+            ) { index, item ->
+                RankingCard(
+                    rank = index + 1,
+                    item = item,
+                    onClick = onItemClick,
+                )
+            }
         }
         item(key = "footer_${state.region.key}_${state.period.key}") {
             Column(
@@ -362,12 +366,71 @@ private fun RankingList(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "조회수는 수집 시점 기준이며 이후 달라질 수 있습니다 · 탭하여 자세히 보기",
+                    text = "급상승순 = 시간당 조회수(조회수 ÷ 경과시간+2시간) · 수집 시점 기준 · 탭하여 자세히 보기",
                     color = IngeupColors.SubInk,
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                 )
             }
+        }
+    }
+}
+
+/** 라벨 + 슬림 칩 한 줄 (기간·영상 구분) */
+@Composable
+private fun CompactChipRow(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(30.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = IngeupColors.SubInk,
+            modifier = Modifier.width(30.dp),
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            content()
+        }
+    }
+}
+
+/** 카테고리 필터 칩을 한 줄 가로 스크롤로 표시 (전체 + 데이터에 있는 카테고리) */
+@Composable
+private fun CategoryChipRow(
+    categories: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(30.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        item(key = "category_all") {
+            CompactChip(
+                text = "전체",
+                selected = selected == null,
+                onClick = { onSelect(null) },
+            )
+        }
+        items(categories, key = { "category_$it" }) { category ->
+            CompactChip(
+                text = category,
+                selected = selected == category,
+                onClick = { onSelect(if (selected == category) null else category) },
+            )
         }
     }
 }
@@ -482,10 +545,17 @@ private fun InfoDialog(
                     }
                     InfoSection(title = "데이터 기준") {
                         Text(
-                            text = "일간 = 최근 48시간 · 주간 = 최근 7일 · 월간 = 최근 30일 안에 업로드된 영상 중 조회수 상위",
+                            text = "일간 = 최근 48시간 · 주간 = 최근 7일 · 월간 = 최근 30일 안에 업로드된 영상 중 상위",
                             fontSize = 13.sp,
                             color = IngeupColors.Ink,
                             lineHeight = 19.sp,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "급상승순(기본) = 시간당 조회수(조회수 ÷ (업로드 후 경과시간 + 2시간)) 내림차순 · 조회수순 = 누적 조회수 내림차순",
+                            fontSize = 12.5.sp,
+                            color = IngeupColors.Ink,
+                            lineHeight = 18.sp,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
@@ -496,7 +566,7 @@ private fun InfoDialog(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "일부 영상의 조회수는 YouTube 채널 화면에 '만'·'억' 단위로 반올림 표시된 값을 기준으로 정렬했으며, 정확한 수치는 YouTube 앱에서 확인할 수 있습니다.",
+                            text = "카테고리 칩에서 예능·토크, 이슈·정보, 먹방·일상, 게임, 스포츠·기타, 음악 등으로 골라 볼 수 있습니다. 일부 영상의 조회수는 YouTube 채널 화면에 '만'·'억' 단위로 반올림 표시된 값이어서 정확한 수치는 YouTube 앱에서 확인할 수 있습니다.",
                             fontSize = 11.5.sp,
                             color = IngeupColors.SubInk,
                             lineHeight = 17.sp,
@@ -509,7 +579,7 @@ private fun InfoDialog(
                             color = IngeupColors.SubInk,
                         )
                         Text(
-                            text = "원격 피드가 없거나 연결할 수 없으면 앱에 내장된 데이터를 그대로 보여 줍니다.",
+                            text = "하루 4번(KST 09·15·21·03시) 자동 수집되며, 원격 피드가 없거나 연결할 수 없으면 앱에 내장된 데이터를 그대로 보여 줍니다.",
                             fontSize = 11.5.sp,
                             color = IngeupColors.SubInk,
                             lineHeight = 17.sp,

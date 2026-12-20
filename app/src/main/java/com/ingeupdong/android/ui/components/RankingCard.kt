@@ -35,10 +35,12 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.ingeupdong.android.data.RankingItem
+import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.ui.theme.IngeupColors
 import com.ingeupdong.android.util.formatDuration
 import com.ingeupdong.android.util.formatPublishedKr
 import com.ingeupdong.android.util.formatViewsKr
+import com.ingeupdong.android.util.formatViewsPerHourKr
 
 @Composable
 fun RankBadge(rank: Int, modifier: Modifier = Modifier) {
@@ -83,6 +85,7 @@ fun RankingCard(
             .build()
     }
     val durationLabel = item.durationText ?: formatDuration(item.durationSeconds)
+    val hourlyLabel = formatViewsPerHourKr(item.viewsPerHour)
 
     Card(
         modifier = modifier
@@ -191,14 +194,32 @@ fun RankingCard(
                         )
                     }
                 }
+                // 왜 급상승인지 한눈에 보이도록 시간당 조회수 증가 속도를 배지로 표시한다.
+                if (hourlyLabel.isNotBlank()) {
+                    Spacer(Modifier.height(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(IngeupColors.CoralSoft)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "▲ $hourlyLabel",
+                            color = IngeupColors.CoralDeep,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** 필터용 둥근 칩 버튼 (주간/월간/일간, 전체/일반 영상/쇼츠) */
+/** 슬림 필터 칩(높이 28dp) — 기간·영상 구분·카테고리 가로 스크롤용 */
 @Composable
-fun SelectChip(
+fun CompactChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
@@ -207,18 +228,57 @@ fun SelectChip(
     val shape = RoundedCornerShape(50)
     Box(
         modifier = modifier
+            .height(28.dp)
             .clip(shape)
             .background(if (selected) IngeupColors.Coral else IngeupColors.CardBg, shape)
             .then(if (selected) Modifier else Modifier.border(1.dp, IngeupColors.Outline, shape))
             .clickable { onClick() }
-            .padding(horizontal = 15.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = if (selected) Color.White else IngeupColors.SubInk,
-            fontSize = 13.5.sp,
+            fontSize = 12.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
         )
+    }
+}
+
+/** 정렬 전환 토글: 급상승순 | 조회수순 */
+@Composable
+fun SortToggle(
+    selected: SortOrder,
+    onSelect: (SortOrder) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(IngeupColors.CoralSoft)
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SortOrder.entries.forEach { order ->
+            val isSelected = order == selected
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSelected) IngeupColors.Coral else Color.Transparent)
+                    .clickable { onSelect(order) }
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = order.label,
+                    color = if (isSelected) Color.White else IngeupColors.SubInk,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }

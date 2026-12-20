@@ -21,6 +21,21 @@ class FormattersTest {
     }
 
     @Test
+    fun formatViewsPerHourKr_coversUnits() {
+        assertEquals("시간당 1.5만회", formatViewsPerHourKr(15_000.0))
+        assertEquals("시간당 12만회", formatViewsPerHourKr(123_450.0))
+        assertEquals("시간당 123만회", formatViewsPerHourKr(1_234_567.0))
+        assertEquals("시간당 1만회", formatViewsPerHourKr(10_000.0))
+        assertEquals("시간당 9,800회", formatViewsPerHourKr(9_800.0))
+        assertEquals("시간당 9,999회", formatViewsPerHourKr(9_999.0))
+        assertEquals("시간당 500회", formatViewsPerHourKr(500.0))
+        assertEquals("시간당 1.5억회", formatViewsPerHourKr(150_000_000.0))
+        assertEquals("시간당 0.5회", formatViewsPerHourKr(0.5))
+        assertEquals("", formatViewsPerHourKr(0.0))
+        assertEquals("", formatViewsPerHourKr(-1.0))
+    }
+
+    @Test
     fun formatPublishedKr_relativeAndDate() {
         val now = Instant.parse("2026-12-20T08:00:00Z")
         assertEquals("방금 전", formatPublishedKr("2026-12-20T07:59:30Z", now))

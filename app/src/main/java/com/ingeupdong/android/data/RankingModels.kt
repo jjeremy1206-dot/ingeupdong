@@ -51,6 +51,8 @@ data class RankingItem(
     val channelName: String = "",
     val category: String = "",
     val views: Long = 0L,
+    /** 시간당 조회수 증가 속도: views / max(업로드 후 경과시간 + 2, 2), 소수 첫째 자리. */
+    val viewsPerHour: Double = 0.0,
     val viewsApprox: Boolean = false,
     val publishedAt: String = "",
     val durationSeconds: Int? = null,
