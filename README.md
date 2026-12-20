@@ -25,6 +25,14 @@
   - 결과가 없으면 안내 문구와 **"유튜브에서 바로 검색하기"** 버튼을 보여 주고, 누르면 `https://www.youtube.com/results?search_query={URL 인코딩된 검색어}` 를 외부 유튜브 앱/브라우저로 엽니다(공백은 `%20`, UTF-8 인코딩).
   - 구현: `data/RankingFilters.kt`(`SearchOccurrence`·`RankingSearchHit`·`searchRankings`), `ui/AppViewModel.kt`(`searchVisible`·`searchQuery` 상태와 `openedSearch`·`closedSearch`·`withSearchQuery`·`isSearching`·`searchResults`, `openSearch`·`closeSearch`·`setSearchQuery`), `util/YoutubeLinks.kt`(`youtubeSearchUrl`·`encodeYoutubeQuery`), `ui/InguepDongApp.kt`(`SearchInputBar`·`SearchContent`·`SearchNoResult`), `ui/components/RankingCard.kt`(뱃지 문구·순위 변동 숨김 옵션).
   - 단위 테스트: `RankingSearchTest`(8), `AppViewModelSearchTest`(7), `YoutubeLinksTest`(5 — 검색 주소 인코딩 포함).
+- **국내 채널 대폭 확장 · 직캠·반려동물 보강(2026-12-21, 데이터 갱신)**: 앱 버전은 v0.6.3 그대로(서버 데이터 `channels.json`·`rankings.json`·`history.json` 만 갱신, APK/AAB 재빌드는 없음).
+  - **국내 348곳 → 3,162곳(+2,814곳)**, 국외 169곳 유지 — 총 **3,331곳**.
+  - 필수 추가: **서재로** (`서재로36`, `UCf-k_BU6RbS42L7MJXzovaA`, `여행`), **채코제** (`채코제 Channel Korean Jay`, `UCaoqDZPllYXLAH_5OBRLLrw`, `여행`), **찰스엔터** (`UCCZ-gBdN59pF39tbm16xvdQ`, `예능·토크`).
+  - 반려동물: **강형욱의 보듬TV**(`UCee1MvXr6E8qC_d2WEYTU5g`, `먹방·일상`), SBS TV동물농장x애니멀봐, KBS동물티비 애니멀포유, 베니패밀리, 언더월드, MochaMilk, 크집사, 집나간햄지, 냥이아빠, 홍설 HONG SNOW, 고양이산책, 윤샘의 마이펫상담소, 고양이탐정, 사모예드 티코, 보더로운생활, 올웨이즈 럭키, 빵지언니, 동물구조119, 24시 예은동물의료센터, 고양아치네, 이상한 동물농장 등.
+  - 직캠·퍼포먼스: **M2** (`UCTQVIXvcHrR9jYoJ6qaBAow`), **STUDIO CHOOM [스튜디오 춤]** (`UCEIi7zFR_wE23jFncVtd6-A`), SBSKPOP X INKIGAYO, SBSKPOP ZOOM, ALL THE K-POP, KBS 레전드 케이팝, K-POP 날것이 좋아, 1MILLION Dance Studio·1MILLION Class Videos, JustJerk Dance Academy, Fancam Bot, K-PLANET, 모두의직캠, Cam ECU, 짜가 JJa Ga, chulwoo철우·chulwoo 2018철우, Bamp VIDEO 8K, mang2goon, [직캠/FANCAM]수원촌놈, VZ FANCAM, KPOP Studio Fancams, WINDFALL FANCAM, 직캠연구소, DodongFancam도동직캠, ChaeCam, 사악키, Luz Liz, chrono, alan_0317, Spinel CAM, connect, w3nd4y, FCam, 야치동 등.
+  - 분야별 국내 채널(2026-12-21 기준): 예능·토크 327 · 이슈·정보 599 · 먹방·일상 724 · 여행 145 · 게임 275 · 스포츠·기타 295 · **음악 318(전체의 10.1%)** · IT·과학 268 · 영화 107 · 드라마 42 · 키즈 62.
+  - 채널 선정: 공개 한국 유튜브 랭킹·크리에이터 목록(toptube365·channelmoa·noxinfluencer 등)과 YouTube 공개 채널·영상 검색으로 후보를 모은 뒤, 채널 RSS로 실제 `UC…` ID·채널명과 **최근 30일 내 업로드**를 확인한 활성 채널만 추가했습니다(구독자 5만 이상 + 직캠·반려동물·요청 채널 소수 보강, 외국 전용 채널 제외). 기존·신규 ID·이름 중복 0.
+  - 수집 시간: `python3 collector/fetch_rankings.py --workers 10` 전체 실행 **189초**(국내 3162/3162곳 179.0초 · 국외 169/169곳 9.0초, 2026-12-21 00:37 KST 실행). 워크플로 기본 `--workers 6` 도 GitHub Actions(6시간 주기, timeout 20분) 한도 안에서 충분합니다.
 - **채널 대폭 확장(v0.6.3)**:
   - **국내 120곳 → 348곳(+228곳)**, 국외 169곳 유지 — 총 **517곳**.
   - 필수 추가: **안녕하세요원이입니다잘부탁드립니다**(`UCWpY0eSJtyO-qNAPbKFRSSg`, `@helloiamwoninicetomeetyou`, 카테고리 `예능·토크`).
@@ -123,7 +131,7 @@ ingeupdong-android/
 ├── collector/
 │   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
 │   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 120개로 자르기 전, 35일 만료)
-│   ├── channels.json                      # 수집 대상 채널 목록 (국내 348 · 국외 169)
+│   ├── channels.json                      # 수집 대상 채널 목록 (국내 3162 · 국외 169)
 │   ├── category_rules.py                  # 영상 단위 카테고리 보정 규칙표 (보수적, categorySource=rule)
 │   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta·순위변동 근거 검증 CLI
 │   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (37개)
@@ -176,9 +184,10 @@ python3 -m unittest collector/test_fetch_rankings.py -v
    앱에서 `일반 영상`/`쇼츠` 필터를 고르면 각각 60개씩, 화면 순서대로 1, 2, 3… 순위가 매겨지며,
    `조회수순`으로 바꾸면 함께 저장된 `views`로 다시 정렬합니다.
 
-### 채널 구성 (v0.6.3)
+### 채널 구성 (2026-12-21 기준)
 
-- **국내 348곳**: 예능·토크 58 · 이슈·정보 74 · 먹방·일상 39 · **여행 30** · 스포츠·기타 32 · 게임 31 · **음악 23** · IT·과학 18 · 드라마 16 · 키즈 14 · 영화 13
+- **국내 3,162곳**: 예능·토크 327 · 이슈·정보 599 · 먹방·일상 724 · **여행 145** · 스포츠·기타 295 · 게임 275 · **음악 318(10.1%)** · IT·과학 268 · 드라마 42 · 키즈 62 · 영화 107
+  - 2026-12-21에 국내 채널을 348곳에서 3,162곳으로 +2,814곳 확장했습니다(구독자 5만 이상 활성 채널 중심 + 직캠·반려동물 채널 보강, 외국 전용 채널 제외). 음악 비중은 10.1%로 15% 이하 제한을 지켰습니다.
   - v0.6.3에서 국내 채널을 120곳에서 348곳으로 +228곳 확장했습니다. 기존 120곳은 그대로 두고, YouTube 공개 검색(`discover.py` 방식)으로 후보를 모아 채널 RSS·동영상 탭에서 실제 채널명·최근 30일 내 업로드를 확인한 뒤 추가했습니다. 음악은 23곳(6.6%)으로 제한해 쏠림을 막았습니다.
   - 신규 카테고리: `IT·과학`(잇섭·테크몽·UNDERkg·뻘짓연구소·안될과학·과학드림·YTN 사이언스·EBS 컬렉션 사이언스·조코딩 등), `영화`(지무비·김시선·어퍼컷Tube·무비띵크·B tv 이동진의 파이아키아 등), `드라마`(SBS 스브스 Drama·JTBC Drama·옛드·SBS Catch·ENA·TVING 티빙 등), `키즈`(EBS 키즈·미니특공대TV·베이비버스·꼬마버스 타요·주니토니·브레드이발소 등).
   - 카테고리 보정 규칙(`collector/category_rules.py`)은 그대로 적용되어 일부 영상이 `영화`·`드라마`·`키즈` 로 옮겨집니다(예: 우정잉의 《어벤져스: 둠스데이》 리뷰 → 영화, KBS Drama `[41화 선공개]` → 드라마, 뽀로로 쇼츠 → 키즈).
@@ -327,7 +336,7 @@ Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace
 
 ## 알려진 한계
 
-- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 517개 채널(국내 348·국외 169)의 최근 업로드 기준입니다.
+- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 3,331개 채널(국내 3,162·국외 169)의 최근 업로드 기준입니다.
 - 동영상 탭에서 보강한 항목은 조회수·업로드 시각이 YouTube 표시값 기반 근사치(`viewsApprox: true`)입니다. v0.4.0부터 이 항목들은 증가량 계산에서 완전히 제외되어 `viewsPerHour` 는 항상 평균 속도(`views / (경과시간 + 2시간)`)로만 계산합니다.
 - 조회수는 수집 시점 기준이며 이후 변동됩니다. `viewsPerHour`는 수집 시점의 `views`와 `updatedAt` 기준 값입니다.
 - `delta` 기반 `viewsPerHour`는 기준 관측과의 간격이 최소 1시간 이상일 때만 새로 계산하며, 간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 사용합니다. 두 관측 사이 조회수가 그대로인 정확 조회수 영상은 `viewsPerHour = 0.0` 으로 계산되어 목록 아래로 내려갑니다.
