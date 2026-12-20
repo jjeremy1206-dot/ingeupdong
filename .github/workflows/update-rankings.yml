@@ -41,13 +41,13 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- public/rankings.json app/src/main/assets/rankings.json; then
+          if git diff --quiet -- public/rankings.json app/src/main/assets/rankings.json collector/history.json ; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "No ranking changes to commit."
             exit 0
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
-          git add public/rankings.json app/src/main/assets/rankings.json
+          git add public/rankings.json app/src/main/assets/rankings.json collector/history.json
           git commit -m "chore: 랭킹 데이터 자동 갱신 ($(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'))"
           git push origin HEAD:main
 
