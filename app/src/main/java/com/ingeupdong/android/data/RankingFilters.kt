@@ -101,3 +101,21 @@ fun countByType(document: RankingsDocument?, region: Region, period: Period): Tr
 /** 수집 대상 채널 수 (정보 다이얼로그 표시용). */
 fun channelCount(document: RankingsDocument?, region: Region): Int =
     document?.regions?.get(region.key)?.channels?.size ?: 0
+
+/**
+ * 관심 카테고리 알림 설정에 보여 줄 국내 카테고리 목록.
+ * 국내 랭킹(일간·주간·월간)에 실제로 있는 카테고리를 항목이 많은 순서로 돌려준다.
+ */
+fun domesticCategories(document: RankingsDocument?): List<String> {
+    val periods = document?.regions?.get(Region.DOMESTIC.key)?.periods ?: return emptyList()
+    return periods.values
+        .asSequence()
+        .flatMap { it.items.asSequence() }
+        .map { it.category.trim() }
+        .filter { it.isNotEmpty() }
+        .groupingBy { it }
+        .eachCount()
+        .entries
+        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+        .map { it.key }
+}

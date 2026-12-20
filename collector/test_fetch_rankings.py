@@ -18,6 +18,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 
 import fetch_rankings as fr  # noqa: E402
+import category_rules as cr  # noqa: E402
 
 NOW = dt.datetime(2026, 12, 20, 8, 0, 0, tzinfo=dt.timezone.utc)
 
@@ -722,6 +723,216 @@ class BundledDataTest(unittest.TestCase):
         weekly = doc["regions"]["domestic"]["periods"]["weekly"]["items"]
         cats = {x["category"] for x in weekly}
         self.assertGreaterEqual(len(cats), 4, f"domestic.weekly categories: {sorted(cats)}")
+
+
+class RankChangeTest(unittest.TestCase):
+    """v0.5.0: 직전 수집본 대비 순위 변동(previousRank·rankDelta·isNewEntry)."""
+
+    def _results(self, items):
+        return {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트", "items": items}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트",
+                        "items": [_mk("GGGGGGGGGGG", 10_000, 3)]}],
+        }
+
+    def test_previous_missing_all_new_entries(self):
+        items = [
+            _mk("AAAAAAAAAAA", 1000, 10),
+            _mk("BBBBBBBBBBB", 5000, 30),
+            _mk("EEEEEEEEEEE", 2000, 5, is_short=True),
+        ]
+        doc = fr.build_rankings(self._results(items), NOW, top_per_type=10, previous=None)
+        self.assertEqual(fr.validate_rankings(doc, min_items=1), [])
+        for region in ("domestic", "global"):
+            for period in fr.PERIOD_HOURS:
+                for it in doc["regions"][region]["periods"][period]["items"]:
+                    self.assertIsNone(it["previousRank"])
+                    self.assertIsNone(it["rankDelta"])
+                    self.assertTrue(it["isNewEntry"])
+                    self.assertEqual(it["categorySource"], "channel")
+
+    def test_broken_or_missing_previous_file_treated_as_all_new(self):
+        import tempfile
+
+        self.assertIsNone(fr.load_previous_rankings(None))
+        self.assertIsNone(fr.load_previous_rankings(Path("/nonexistent/rankings.json")))
+        with tempfile.TemporaryDirectory() as d:
+            broken = Path(d) / "rankings.json"
+            broken.write_text("{broken", encoding="utf-8")
+            self.assertIsNone(fr.load_previous_rankings(broken))
+            broken.write_text(json.dumps({"schemaVersion": 1, "regions": "nope"}), encoding="utf-8")
+            self.assertIsNone(fr.load_previous_rankings(broken))
+            # 쓸 수 없는 문서는 이전 순위표가 None → 모두 신규 진입
+            self.assertIsNone(fr.previous_rank_tables({"regions": "nope"}))
+            self.assertIsNone(fr.previous_rank_tables(None))
+
+    def test_rank_up_down_same_and_new_entry(self):
+        items1 = [
+            _mk("AAAAAAAAAAA", 1000, 10),          # vph 83.3
+            _mk("BBBBBBBBBBB", 5000, 30),          # vph 156.2
+            _mk("EEEEEEEEEEE", 2000, 5, is_short=True),   # vph 285.7 (쇼츠)
+        ]
+        doc1 = fr.build_rankings(self._results(items1), NOW, top_per_type=10)
+        # 직전 수집본의 일간: E(쇼츠) 1위, B 2위, A 3위
+        daily1 = doc1["regions"]["domestic"]["periods"]["daily"]["items"]
+        self.assertEqual([x["videoId"] for x in daily1], ["EEEEEEEEEEE", "BBBBBBBBBBB", "AAAAAAAAAAA"])
+        self.assertEqual([x["rank"] for x in daily1], [1, 2, 3])
+
+        # 같은 데이터로 다시 만들면 모두 동일 순위: rankDelta 0, isNewEntry false
+        doc_same = fr.build_rankings(self._results(items1), NOW, top_per_type=10, previous=doc1)
+        self.assertEqual(fr.validate_rankings(doc_same, min_items=1), [])
+        for it in doc_same["regions"]["domestic"]["periods"]["daily"]["items"]:
+            self.assertFalse(it["isNewEntry"])
+            self.assertEqual(it["previousRank"], it["rank"])
+            self.assertEqual(it["rankDelta"], 0)
+
+        # 다음 수집: A 급상승(1위로), D 신규 진입(2위), E(쇼츠) 3위로 하락, B 4위로 하락
+        items2 = [
+            _mk("AAAAAAAAAAA", 9000, 10),          # vph 750.0 → 1위 (+2)
+            _mk("DDDDDDDDDDD", 7000, 8),           # vph 700.0 → 신규 진입
+            _mk("BBBBBBBBBBB", 5000, 30),          # vph 156.2 → 4위 (-2)
+            _mk("EEEEEEEEEEE", 2000, 5, is_short=True),   # vph 285.7 → 3위 (-2)
+        ]
+        doc2 = fr.build_rankings(self._results(items2), NOW, top_per_type=10, previous=doc1)
+        self.assertEqual(fr.validate_rankings(doc2, min_items=1), [])
+        daily2 = {x["videoId"]: x for x in doc2["regions"]["domestic"]["periods"]["daily"]["items"]}
+        self.assertEqual(daily2["AAAAAAAAAAA"]["rank"], 1)
+        self.assertEqual(daily2["AAAAAAAAAAA"]["previousRank"], 3)
+        self.assertEqual(daily2["AAAAAAAAAAA"]["rankDelta"], 2)       # 상승 ▲2
+        self.assertFalse(daily2["AAAAAAAAAAA"]["isNewEntry"])
+        self.assertEqual(daily2["DDDDDDDDDDD"]["rank"], 2)
+        self.assertIsNone(daily2["DDDDDDDDDDD"]["previousRank"])
+        self.assertIsNone(daily2["DDDDDDDDDDD"]["rankDelta"])
+        self.assertTrue(daily2["DDDDDDDDDDD"]["isNewEntry"])          # 신규 진입 NEW
+        self.assertEqual(daily2["EEEEEEEEEEE"]["previousRank"], 1)
+        self.assertEqual(daily2["EEEEEEEEEEE"]["rankDelta"], -2)      # 하락 ▼2
+        self.assertEqual(daily2["BBBBBBBBBBB"]["previousRank"], 2)
+        self.assertEqual(daily2["BBBBBBBBBBB"]["rankDelta"], -2)
+        # 국외는 직전과 같은 1개뿐 → 같은 순위로 유지
+        g = doc2["regions"]["global"]["periods"]["daily"]["items"][0]
+        self.assertEqual(g["videoId"], "GGGGGGGGGGG")
+        self.assertEqual(g["previousRank"], g["rank"])
+        self.assertEqual(g["rankDelta"], 0)
+        self.assertFalse(g["isNewEntry"])
+
+    def test_previous_tables_are_separated_by_type_and_period(self):
+        items1 = [
+            _mk("AAAAAAAAAAA", 1000, 10),
+            _mk("EEEEEEEEEEE", 2000, 5, is_short=True),
+        ]
+        doc1 = fr.build_rankings(self._results(items1), NOW, top_per_type=10)
+        tables = fr.previous_rank_tables(doc1)
+        self.assertIsNotNone(tables)
+        daily = tables[("domestic", "daily")]
+        self.assertEqual(daily[True], {"EEEEEEEEEEE": 1})
+        self.assertEqual(daily[False], {"AAAAAAAAAAA": 2})
+
+    def test_validate_rejects_bad_rank_change_fields(self):
+        items = [_mk("AAAAAAAAAAA", 1000, 10), _mk("EEEEEEEEEEE", 2000, 5, is_short=True)]
+        doc = fr.build_rankings(self._results(items), NOW, top_per_type=10)
+        # isNewEntry=true 인데 previousRank 가 있음
+        bad1 = json.loads(json.dumps(doc))
+        it0 = bad1["regions"]["domestic"]["periods"]["daily"]["items"][0]
+        it0["previousRank"] = 1
+        errs1 = fr.validate_rankings(bad1, min_items=1)
+        self.assertTrue(any("isNewEntry=true with previousRank" in e for e in errs1), errs1)
+        # rankDelta 가 previousRank - rank 와 다름
+        bad2 = json.loads(json.dumps(doc))
+        it1 = bad2["regions"]["domestic"]["periods"]["daily"]["items"][0]
+        it1["isNewEntry"] = False
+        it1["previousRank"] = 5
+        it1["rankDelta"] = 99
+        errs2 = fr.validate_rankings(bad2, min_items=1)
+        self.assertTrue(any("rankDelta" in e and "previousRank - rank" in e for e in errs2), errs2)
+        # isNewEntry=false 인데 previousRank 없음
+        bad3 = json.loads(json.dumps(doc))
+        it2 = bad3["regions"]["domestic"]["periods"]["daily"]["items"][0]
+        it2["isNewEntry"] = False
+        errs3 = fr.validate_rankings(bad3, min_items=1)
+        self.assertTrue(any("isNewEntry=false with bad previousRank" in e for e in errs3), errs3)
+        # categorySource 오값
+        bad4 = json.loads(json.dumps(doc))
+        bad4["regions"]["domestic"]["periods"]["daily"]["items"][0]["categorySource"] = "guess"
+        errs4 = fr.validate_rankings(bad4, min_items=1)
+        self.assertTrue(any("categorySource" in e for e in errs4), errs4)
+
+
+class CategoryRulesTest(unittest.TestCase):
+    """v0.5.0: 보수적 카테고리 오분류 보정 규칙 단위 테스트."""
+
+    def test_movie_review_rule_fixes_woojunging_avengers_review(self):
+        # 실제 수집 데이터의 오분류 예시: 우정잉의 '어벤져스: 둠스데이' 리뷰가 먹방·일상으로 잡힘
+        cat, src = cr.classify_category(
+            '엔드게임에서 하차한 마블 팬의 "어벤져스: 둠스데이" 리뷰 [스포일러 포함]',
+            "우정잉",
+            "먹방·일상",
+        )
+        self.assertEqual((cat, src), ("영화", "rule"))
+
+    def test_movie_review_rule_is_conservative(self):
+        # 영화 얘기지만 리뷰·예고편 같은 신호가 없으면 채널 카테고리 유지
+        self.assertEqual(
+            cr.classify_category("둠스데이 보기 전 최고의 선택", "침착맨", "예능·토크"),
+            ("예능·토크", "channel"),
+        )
+        self.assertEqual(
+            cr.classify_category(
+                "[뉴스하이킥] 7년 기다린 마블 팬들...로다주 복귀 야심작 '어벤져스: 둠스데이'가 실망스러운 이유? - 거의없다, MBC 261218 방송",
+                "MBC 라디오 시사",
+                "이슈·정보",
+            ),
+            ("이슈·정보", "channel"),
+        )
+        # 음악 채널의 MV Teaser 는 영화 규칙 대상이 아니다
+        self.assertEqual(
+            cr.classify_category("IU '릴스 테니스(Reels Tennis)' MV Teaser", "이지금 [IU Official]", "음악"),
+            ("음악", "channel"),
+        )
+
+    def test_broadcast_drama_rule_fixes_kbs_drama_preview(self):
+        # 실제 수집 데이터의 오분류 예시: KBS Drama '[41화 선공개]'가 예능·토크로 잡힘
+        cat, src = cr.classify_category(
+            "[41화 선공개] 네가 왜 거기서 나와 [사랑이 온다] | KBS 방송", "KBS Drama", "예능·토크"
+        )
+        self.assertEqual((cat, src), ("드라마", "rule"))
+        # tvN DRAMA '[6화 예고]' 도 드라마
+        self.assertEqual(
+            cr.classify_category("[6화 예고] 고교 야구 최강팀과 맞붙게 된 꼴찌팀 덕천⁉️ #기프트", "tvN DRAMA", "예능·토크"),
+            ("드라마", "rule"),
+        )
+        # 회차·선공개·예고 신호가 없는 드라마 채널 클립은 그대로 둔다(보수적)
+        self.assertEqual(
+            cr.classify_category("내 선수들 끝까지 책임지겠다는 김우빈✨#기프트", "tvN DRAMA", "예능·토크"),
+            ("예능·토크", "channel"),
+        )
+        # 드라마 채널이 아닌 예능 채널의 '예고' 는 건드리지 않는다
+        self.assertEqual(
+            cr.classify_category("[12월 25일 예고] '글로벌 팝아이콘' 리사, 역대급 콘서트 수발", "SBS Entertainment", "예능·토크"),
+            ("예능·토크", "channel"),
+        )
+
+    def test_kids_channel_rule(self):
+        cat, src = cr.classify_category(
+            "꼭꼭 숨어라 아기 뽀로로! #뽀로로 #크리스마스 #아기뽀로로 #shorts", "뽀로로(Pororo)", "스포츠·기타"
+        )
+        self.assertEqual((cat, src), ("키즈", "rule"))
+        # 스포츠 채널은 그대로
+        self.assertEqual(
+            cr.classify_category("이건 진짜 UFC잖아 ···  #shorts #코파이탈리아", "스포타임", "스포츠·기타"),
+            ("스포츠·기타", "channel"),
+        )
+
+    def test_every_rule_has_conditions_and_no_rule_matches_category_target(self):
+        for rule in cr.CATEGORY_RULES:
+            self.assertTrue(
+                rule.channel_pattern is not None or rule.title_all or rule.title_any,
+                f"{rule.rule_id}: 조건 없는 규칙",
+            )
+            # 이미 목표 카테고리인 영상은 보정하지 않는다
+            if rule.channel_pattern is not None:
+                sample_title = " ".join(p.pattern for p in rule.title_all + rule.title_any)
+                cat, src = cr.classify_category(sample_title, "아무 채널", rule.target)
+                self.assertEqual((cat, src), (rule.target, "channel"), rule.rule_id)
 
 
 if __name__ == "__main__":

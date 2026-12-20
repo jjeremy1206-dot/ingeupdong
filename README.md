@@ -1,4 +1,4 @@
-# 인급동 (Ingeupdong) v0.4.0
+# 인급동 (Ingeupdong) v0.5.0
 
 유튜브 인기 급상승(인급동) 영상을 **국내 | 국외**, **주간 | 월간 | 일간**, **전체 | 일반 영상 | 쇼츠**, **카테고리**로 나눠
 **급상승순(직전 기준 관측 대비 시간당 조회수 증가량)** 또는 **조회수순**으로 보여 주는 안드로이드 앱입니다.
@@ -7,14 +7,29 @@
 - 패키지명: `com.ingeupdong.android`
 - 앱 표시 이름: `인급동`
 - `minSdk` 26 / `compileSdk`·`targetSdk` 36
-- `versionCode` 4 / `versionName` `0.4.0`
-- 배포 파일: `downloads/ingeupdong-v0.4.0.apk` / `downloads/ingeupdong-v0.4.0.aab` (업로드 키 `/workspace/.keys/ingeupdong-upload.jks` 로 서명한 정식 릴리스 빌드)
+- `versionCode` 5 / `versionName` `0.5.0`
+- 배포 파일: `downloads/ingeupdong-v0.5.0.apk` / `downloads/ingeupdong-v0.5.0.aab` (업로드 키 `/workspace/.keys/ingeupdong-upload.jks` 로 서명한 정식 릴리스 빌드)
 - 개인정보처리방침: https://jjeremy1206-dot.github.io/ingeupdong/privacy.html (`public/privacy.html` → `gh-pages` 루트)
 - 광고: 화면 최하단 Google AdMob 띠 배너(`play-services-ads 23.6.0`) — 실 ID 전까지는 Google 공식 테스트 ID
 - 스토어 등록 자료: `store/store-listing-ko.md`, `store/icon-512.png`, `store/feature-graphic-1024x500.png`
 
-## 기능 (v0.4.0)
+## 기능 (v0.5.0)
 
+- **순위 변동 표시(v0.5.0)**: 수집기가 새 순위를 만들기 전에 기존 `public/rankings.json`의 **지역 × 기간 × 형식(일반/쇼츠)**별 직전 순위표를 읽어 각 항목에
+  `rank`, `previousRank`(직전 같은 지역·기간·형식 목록 순위, 없으면 null), `rankDelta`(`previousRank - rank`, 없으면 null), `isNewEntry`(직전 목록에 없으면 true)를 기록합니다.
+  파일이 없거나 깨졌으면 변동 없이 `previousRank=null, rankDelta=null, isNewEntry=true`로 진행하며, 수집 간격이 짧아도 순위 변동은 직전 수집본 기준으로 그대로 기록합니다.
+  카드의 순위 숫자 옆(아래)에 상승 `▲3`(빨강 계열), 하락 `▼2`(파랑 계열), 동일 `–`, 신규 진입 `NEW` 배지를 표시하며,
+  이 변동 표시는 **조회수순 전환이나 카테고리 필터에서도 급상승순 전체 순위 기준 값 고정**입니다(필터 안 순위 재계산 없음).
+- **카테고리 오분류 보정(v0.5.0)**: 기본은 채널 카테고리(`channels.json`)를 유지하고, 그 위에 제목·채널 기반의 보수적인 영상 단위 규칙표 `collector/category_rules.py`를 적용합니다.
+  - `movie_review` → `영화`: 영화 키워드(마블·어벤져스·둠스데이·영화 등)와 리뷰·예고편·티저·해석 같은 신호가 함께 있을 때만 (예: 우정잉의 《어벤져스: 둠스데이》 리뷰가 `먹방·일상` → `영화`)
+  - `broadcast_drama` → `드라마`: KBS Drama·MBCdrama·SBS Drama·tvN DRAMA 채널의 제목에 드라마·선공개·회차(`41화` 등)·예고가 있을 때만 (예: KBS Drama `[41화 선공개]`가 `예능·토크` → `드라마`)
+  - `kids_channel` → `키즈`: 핑크퐁·뽀로로 채널이 `스포츠·기타`로 묶여 있으면 `키즈`
+  - 애매하면 보정하지 않고 채널 카테고리를 유지하며, 각 항목에 `categorySource`(`"rule"` | `"channel"`)를 기록합니다.
+- **관심 카테고리 알림(v0.5.0)**: 정보 다이얼로그의 **"관심 카테고리 알림"** 섹션에서 국내 카테고리를 복수 선택(기본 모두 꺼짐)합니다.
+  `새 1위 알림` 토글과 독립 동작하며, Android 13+(API 33+) `POST_NOTIFICATIONS` 권한은 처음 켤 때만 요청하고 거부 시 꺼진 상태로 되돌리고 한 줄로 안내합니다.
+  기존 `NewTopCheckWorker`(WorkManager 6시간 주기)에 얹어(새 작업 없음) 선택한 카테고리마다 **국내 일간** 목록의 해당 카테고리 1위 `videoId`를 저장값과 비교합니다.
+  바뀌면 로컬 알림 1건(제목 `{카테고리} 카테고리 새 1위`, 본문 `영상 제목 · 채널명`)을 띄우고, 처음 켰을 때는 기준만 저장하며 알림은 보내지 않습니다. `updatedAt`이 같으면 스킵합니다.
+  스팸 방지로 **카테고리당 24시간 최대 1건**, 여러 카테고리가 동시에 바뀌어도 **전체 합쳐 최대 3건**이며, 알림을 탭하면 앱이 열려 **국내 일간 + 해당 카테고리 필터**로 이동합니다. 국외 카테고리는 제외합니다.
 - 상단 고정: 로고 헤더 + `국내` | `국외` 세그먼트
 - 컴팩트 필터(목록 머리말에 배치 — 아래로 스크롤하면 접혀 카드가 화면을 넓게 씀, TV맛집노트와 같은 방식)
   - 기간: `주간` | `월간` | `일간` (기본 `주간`)
@@ -25,7 +40,7 @@
   그리고 **시간당 증가 속도 배지**(`▲ 시간당 1.5만회`)로 왜 급상승인지 한눈에 보이게 표시
 - 카드 탭 → `https://www.youtube.com/watch?v=…` (쇼츠는 `https://www.youtube.com/shorts/…`) `ACTION_VIEW` 인텐트로 유튜브 앱/브라우저 열기
 - 데이터 소스: `assets/rankings.json` 번들 내장(첫 실행 즉시 표시) + 원격 피드 `https://jjeremy1206-dot.github.io/ingeupdong/rankings.json` 새로고침 지원. 원격이 실패하면 **조용히 내장/저장 데이터 사용**
-- 정보 다이얼로그(우측 상단 ⓘ 또는 목록 하단 탭): 갱신 시각(KST), 수집 채널 수, 데이터 기준(기간·정렬 공식 안내), **새 1위 알림 설정**, 원격 피드 주소, 광고·개인정보 안내와 **개인정보처리방침 열기** 버튼, 새로고침 버튼
+- 정보 다이얼로그(우측 상단 ⓘ 또는 목록 하단 탭): 갱신 시각(KST), 수집 채널 수, 데이터 기준(기간·정렬 공식 안내), **알림(새 1위 알림·관심 카테고리 알림)**, 원격 피드 주소, 광고·개인정보 안내와 **개인정보처리방침 열기** 버튼, 새로고침 버튼
 - **정확 조회수만 증가량 계산(v0.4.0)**: 근사 조회수(`viewsApprox: true`, 채널 동영상 탭의 반올림 표시값)는 증가량 계산에서 **완전 제외**합니다.
   현재 관측이나 기준 관측 중 하나라도 근사치면 `viewsPerHourSource = "avg"`, `deltaViews/deltaHours/deltaViewsPerHour = null` 이며, 근사 관측은 `collector/history.json` 의 기준점(anchor)을 절대 덮어쓰지 않습니다.
 - **전체 후보 히스토리 + 최소 1시간 간격(v0.4.0)**: `collector/history.json` 에 순위 120개로 자르기 **전** 전체 후보(정확 조회수)의 기준 관측을 `videoId` 별로 저장합니다
@@ -51,7 +66,8 @@
 - `permissions: contents: write`
 - Python 3.11 환경에서 `python3 collector/fetch_rankings.py --workers 6` → `python3 collector/validate_rankings.py` 실행 (검증 실패 시 중단·배포 안 함)
 - `fetch_rankings.py` 는 기본 경로 `collector/history.json` 을 전체 후보 히스토리로 읽고 갱신합니다. (`--history` 로 경로 변경, `--history-max-age-days` 기본 35일)
-  **워크플로 파일 변경 필요(v0.4.0)**: 동봉된 `downloads/ingeupdong-update-rankings-v0.4.yml` 처럼 커밋 단계에서 `collector/history.json` 도 `git diff` 확인과 `git add` 대상에 넣어야 자동 수집이 히스토리를 이어 갑니다.
+  순위 변동 비교에는 기본 경로 `public/rankings.json` 을 새 순위를 쓰기 전에 읽습니다(`--previous` 로 변경).
+  워크플로(`.github/workflows/update-rankings.yml`)의 커밋 단계는 `collector/history.json` 도 `git diff` 확인·`git add` 대상에 포함합니다(v0.4.0에서 반영됨).
 - 변경 사항이 있으면:
   1. `public/rankings.json`, `app/src/main/assets/rankings.json`, `collector/history.json` 을 `main`에 커밋·푸시
   2. `gh-pages` 브랜치 루트에 `rankings.json` + `.nojekyll` 배포 (GitHub Pages가 `https://jjeremy1206-dot.github.io/ingeupdong/rankings.json`로 서빙)
@@ -64,10 +80,11 @@ ingeupdong-android/
 ├── app/src/main/
 │   ├── assets/rankings.json               # 앱 번들 랭킹 데이터 (실제 수집 데이터)
 │   ├── java/com/ingeupdong/android/
-│   │   ├── MainActivity.kt               # 알림 탭 인텐트(국내/국외 · 일간) 수신
+│   │   ├── MainActivity.kt               # 알림 탭 인텐트(국내/국외 · 일간 · 카테고리) 수신
 │   │   ├── ads/AdsConfig.kt               # AdMob 앱·배너 ID(BuildConfig)와 형식 검사
-│   │   ├── data/ (RankingModels, RankingJson, RankingFilters, RankingRepository)
-│   │   ├── notifications/ (NewTopLogic, NewTopStore, NewTopNotifier, NewTopCheckWorker=6시간 WorkManager, NotificationTarget)
+│   │   ├── data/ (RankingModels, RankingJson, RankingFilters, RankingRepository, RankChange)
+│   │   ├── notifications/ (NewTopLogic, NewTopStore, NewTopNotifier, NewTopCheckWorker=6시간 WorkManager, NotificationTarget,
+│   │   │                   InterestCategoryLogic, InterestCategoryStore, InterestCategoryNotifier=관심 카테고리 알림)
 │   │   ├── ui/ (AppViewModel, InguepDongApp, components/RankingCard, components/AdBanner, theme/Theme)
 │   │   └── util/ (Formatters, YoutubeLinks, Links=개인정보처리방침 URL)
 │   └── res/ (아이콘·테마·문자열, ic_stat_new_top.xml=알림 아이콘)
@@ -75,14 +92,15 @@ ingeupdong-android/
 │   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
 │   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 120개로 자르기 전, 35일 만료)
 │   ├── channels.json                      # 수집 대상 채널 목록 (국내 120 · 국외 169)
-│   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta 근거 검증 CLI
-│   ├── test_fetch_rankings.py             # 수집기 단위·스키마 테스트 (27개)
+│   ├── category_rules.py                  # 영상 단위 카테고리 보정 규칙표 (보수적, categorySource=rule)
+│   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta·순위변동 근거 검증 CLI
+│   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (37개)
 │   └── discover.py                        # 채널 ID 찾기 보조 스크립트
 ├── public/rankings.json                   # 원격 피드(GitHub Pages) 배포용 사본
 ├── public/privacy.html                    # 한국어 개인정보처리방침 (gh-pages 루트로 배포)
 ├── store/                                 # Play 스토어 등록 자료 (store-listing-ko.md, icon-512.png, feature-graphic-1024x500.png, make_store_graphics.py)
 ├── design/make_icon.py                    # 앱 아이콘 생성 스크립트 + icon_preview.png
-└── app/src/test/...                       # Android 단위 테스트 32개 (debug·release 변형 각각)
+└── app/src/test/...                       # Android 단위 테스트 49개 (debug·release 변형 각각)
 ```
 
 ## 데이터 수집
@@ -90,6 +108,9 @@ ingeupdong-android/
 ```bash
 # 전체 수집 → app/src/main/assets/rankings.json, public/rankings.json, collector/history.json 갱신
 python3 collector/fetch_rankings.py --workers 8
+
+# 직전 수집본(기본 public/rankings.json)과 비교해 순위 변동(previousRank·rankDelta·isNewEntry)을 채운다
+# --previous <path> 로 비교 기준 파일 변경 가능
 
 # 캐시 사용 (디버깅·재실행)
 python3 collector/fetch_rankings.py --workers 8 --cache-dir /tmp/ingeup_cache
@@ -124,6 +145,7 @@ python3 -m unittest collector/test_fetch_rankings.py -v
 ### 채널 구성 (v0.2.0)
 
 - **국내 120곳**: 예능·토크 36 · 이슈·정보 33 · 먹방·일상 11 · **여행 3** · 게임 12 · 스포츠·기타 12 · **음악 13**
+  - 채널 분류는 위와 같고, v0.5.0의 영상 단위 보정 규칙(`collector/category_rules.py`)으로 일부 영상이 `영화`·`드라마`·`키즈` 카테고리로 옮겨집니다(예: 우정잉의 《어벤져스: 둠스데이》 리뷰 → 영화, KBS Drama `[41화 선공개]` → 드라마, 뽀로로 쇼츠 → 키즈).
   - v0.4.0에서 여행 성격이 뚜렷한 채널을 `여행` 카테고리로 분리했습니다: **곽튜브**, **원지의하루** (기존 `먹방·일상`에서 이동) + **빠니보틀 Pani Bottle** 추가.
   - v0.1.0에서 국내 음악(아이돌 뮤비) 채널이 45곳(38%)으로 쏠려 있던 것을 13곳(11%)으로 줄이고,
     채널십오야·뜬뜬·TEO·빠더너스·크크조이(Joy), 사피엔스 스튜디오·보다 BODA·김작가 TV·KBS/EBS 다큐, 곽튜브·원지의하루·우정잉·만개의레시피,
@@ -179,10 +201,14 @@ python3 -m unittest collector/test_fetch_rankings.py -v
 | 필드 | 설명 |
 | --- | --- |
 | `rank` | 합친 목록 기준 순위(기본 정렬 = `viewsPerHour` 내림차순, 앱 화면은 필터 적용 후 순서대로 다시 번호를 매김) |
+| `previousRank` | 직전 수집본의 같은 지역·기간·형식(일반/쇼츠) 목록 순위. 처음 보는 영상·직전 파일 없음/깨짐이면 `null` |
+| `rankDelta` | `previousRank - rank`. 상승이면 양수, 하락이면 음수, `previousRank`가 없으면 `null` |
+| `isNewEntry` | 직전 수집본의 같은 형식 목록에 없던 신규 진입이면 `true` (`previousRank`·`rankDelta`는 `null`) |
 | `videoId` | 유튜브 영상 ID (11자) |
 | `title` | 영상 제목 (원문) |
 | `channelId` / `channelName` | 채널 |
-| `category` | 수집 채널 분류 (국내: 예능·토크, 이슈·정보, 먹방·일상, 여행, 게임, 스포츠·기타, 음악 / 국외: 스포츠, 뉴스, 게임, 크리에이터 등) |
+| `category` | 영상 카테고리 — 기본은 수집 채널 분류(국내: 예능·토크, 이슈·정보, 먹방·일상, 여행, 게임, 스포츠·기타, 음악 + 규칙 보정으로 영화·드라마·키즈 / 국외: 스포츠, 뉴스, 게임, 크리에이터 등) |
+| `categorySource` | `"rule"`(보수적 영상 단위 보정 규칙 적용) 또는 `"channel"`(채널 카테고리 유지) |
 | `views` | 누적 조회수(정수) |
 | `viewsPerHour` | **시간당 조회수 증가 속도** — 기본 정렬 기준. `delta`면 `deltaViewsPerHour`, `avg`면 `round(views / max(경과시간 + 2.0, 2.0), 1)` |
 | `viewsPerHourSource` | `"delta"`(기준 관측 대비 실제 증가량, `deltaHours >= 1`, `viewsApprox: false`만) 또는 `"avg"`(평균 속도 폴백). `viewsApprox: true` 영상은 항상 `"avg"` |
@@ -221,18 +247,18 @@ cd /workspace/ingeupdong-android
 
 # 릴리스 서명 빌드 (local.properties 에 RELEASE_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD 가 있으면 release 서명)
 ./gradlew --no-daemon bundleRelease assembleRelease
-cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.4.0.aab
-cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.4.0.apk
+cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.5.0.aab
+cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.5.0.apk
 
 # 서명 검증
-$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.4.0.apk
-$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.4.0.aab
+$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.5.0.apk
+$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.5.0.aab
 ```
 
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
-- Android 단위 테스트 32개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간)
-- 수집기 테스트: `collector/test_fetch_rankings.py` (총 27개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
+- Android 단위 테스트 49개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
+- 수집기 테스트: `collector/test_fetch_rankings.py` (총 37개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
 
 ## 알려진 한계
 

@@ -35,7 +35,9 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+from category_rules import classify_category
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CHANNELS = Path(__file__).resolve().parent / "channels.json"
@@ -404,13 +406,15 @@ def fetch_channel(channel: Dict[str, Any], now: dt.datetime, cache_dir: Optional
         pub = e.get("publishedAt") or pub_map.get(vid)
         if not pub:
             continue
+        category, category_source = classify_category(e["title"], ch_name, channel.get("category", ""))
         items.append(
             {
                 "videoId": vid,
                 "title": e["title"],
                 "channelId": cid,
                 "channelName": ch_name,
-                "category": channel.get("category", ""),
+                "category": category,
+                "categorySource": category_source,
                 "views": int(views),
                 "publishedAt": pub,
                 "durationSeconds": None if e["isShort"] else dur_map.get(vid),
@@ -429,13 +433,15 @@ def fetch_channel(channel: Dict[str, Any], now: dt.datetime, cache_dir: Optional
         if e.get("views") is None or not e.get("publishedAt"):
             continue
         seen.add(vid)
+        category, category_source = classify_category(e["title"], ch_name, channel.get("category", ""))
         items.append(
             {
                 "videoId": vid,
                 "title": e["title"],
                 "channelId": cid,
                 "channelName": ch_name,
-                "category": channel.get("category", ""),
+                "category": category,
+                "categorySource": category_source,
                 "views": int(e["views"]),
                 "publishedAt": e["publishedAt"],
                 "durationSeconds": e.get("durationSeconds"),
@@ -701,6 +707,59 @@ def apply_history(
     return metrics
 
 
+def load_previous_rankings(path: Optional[Path]) -> Optional[Dict[str, Any]]:
+    """직전 수집본 rankings.json 을 읽는다. 파일이 없거나 깨졌으면 None."""
+    if path is None:
+        return None
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    if not isinstance(raw, dict) or not isinstance(raw.get("regions"), dict):
+        return None
+    return raw
+
+
+def previous_rank_tables(
+    doc: Optional[Dict[str, Any]],
+) -> Optional[Dict[Tuple[str, str], Dict[bool, Dict[str, int]]]]:
+    """직전 rankings.json 에서 지역·기간·형식별 순위표를 만든다.
+
+    반환: (region, period) -> {isShort(False=일반/True=쇼츠): {videoId: 직전 rank}}
+    직전 문서가 없거나 쓸 수 없으면 None(모든 항목을 신규 진입으로 처리).
+    """
+    if not isinstance(doc, dict):
+        return None
+    regions = doc.get("regions")
+    if not isinstance(regions, dict):
+        return None
+    tables: Dict[Tuple[str, str], Dict[bool, Dict[str, int]]] = {}
+    for region in ("domestic", "global"):
+        r = regions.get(region)
+        if not isinstance(r, dict):
+            continue
+        periods = r.get("periods")
+        if not isinstance(periods, dict):
+            continue
+        for period in PERIOD_HOURS:
+            p = periods.get(period)
+            if not isinstance(p, dict):
+                continue
+            items = p.get("items")
+            if not isinstance(items, list):
+                continue
+            by_type: Dict[bool, Dict[str, int]] = {False: {}, True: {}}
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                vid = it.get("videoId")
+                rank = it.get("rank")
+                if isinstance(vid, str) and vid and _is_int(rank) and rank >= 1:
+                    by_type[bool(it.get("isShort", False))].setdefault(vid, int(rank))
+            tables[(region, period)] = by_type
+    return tables
+
+
 def select_period(
     all_items: Iterable[Dict[str, Any]],
     now: dt.datetime,
@@ -709,11 +768,14 @@ def select_period(
     metrics_by_id: Optional[
         Dict[str, Tuple[float, str, Optional[int], Optional[float], Optional[float]]]
     ] = None,
+    previous_ranks_by_type: Optional[Dict[bool, Dict[str, int]]] = None,
 ) -> List[Dict[str, Any]]:
     """기간 창 안의 영상 중 일반/쇼츠 각각 급상승순(시간당 조회수) 상위 N개를 뽑아 합친다.
 
     metrics_by_id 가 주어지면 전체 후보 히스토리로 미리 계산해 둔 지표를 사용한다.
     없으면 모든 영상을 평균 속도(avg)로 계산한다. 근사 조회수(viewsApprox=True)는 항상 avg다.
+    previous_ranks_by_type 은 직전 수집본의 같은 지역·기간·형식 목록 순위표이며,
+    없으면 모든 항목을 신규 진입(previousRank=null, rankDelta=null, isNewEntry=true)으로 기록한다.
     """
     window_start = now - dt.timedelta(hours=hours)
     future_limit = now + dt.timedelta(hours=2)
@@ -750,14 +812,28 @@ def select_period(
     out = []
     for i, (it, metrics) in enumerate(merged, start=1):
         vph, source, delta_views, delta_hours, delta_vph = metrics
+        is_short = bool(it.get("isShort"))
+        previous_rank: Optional[int] = None
+        if previous_ranks_by_type is not None:
+            previous_rank = previous_ranks_by_type.get(is_short, {}).get(it["videoId"])
+        if previous_rank is None:
+            rank_delta: Optional[int] = None
+            is_new_entry = True
+        else:
+            rank_delta = previous_rank - i
+            is_new_entry = False
         out.append(
             {
                 "rank": i,
+                "previousRank": previous_rank,
+                "rankDelta": rank_delta,
+                "isNewEntry": is_new_entry,
                 "videoId": it["videoId"],
                 "title": it["title"],
                 "channelId": it["channelId"],
                 "channelName": it["channelName"],
                 "category": it.get("category", ""),
+                "categorySource": it.get("categorySource", "channel"),
                 "views": int(it["views"]),
                 "viewsPerHour": vph,
                 "viewsPerHourSource": source,
@@ -787,11 +863,17 @@ def build_rankings(
     top_per_type: int = TOP_PER_TYPE,
     history: Optional[Dict[str, Dict[str, Any]]] = None,
     history_max_age_days: float = HISTORY_MAX_AGE_DAYS,
+    previous: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """랭킹 문서를 만든다. history 가 주어지면 전체 후보 기준점을 갱신(in-place)한다."""
+    """랭킹 문서를 만든다. history 가 주어지면 전체 후보 기준점을 갱신(in-place)한다.
+
+    previous 에 직전 수집본 rankings.json 문서를 주면 지역·기간·형식별 직전 순위와
+    비교해 previousRank·rankDelta·isNewEntry 를 채운다(없거나 깨졌으면 모두 신규 진입).
+    """
     if history is None:
         history = {}
     metrics_by_id = apply_history(region_results, now, history, history_max_age_days)
+    prev_tables = previous_rank_tables(previous)
     regions: Dict[str, Any] = {}
     for region, results in region_results.items():
         all_items: List[Dict[str, Any]] = []
@@ -806,11 +888,17 @@ def build_rankings(
             "periods": {},
         }
         for period, hours in PERIOD_HOURS.items():
+            prev_by_type = prev_tables.get((region, period)) if prev_tables is not None else None
             regions[region]["periods"][period] = {
                 "label": PERIOD_LABELS[period],
                 "windowHours": hours,
                 "items": select_period(
-                    all_items, now, hours, top_per_type, metrics_by_id=metrics_by_id
+                    all_items,
+                    now,
+                    hours,
+                    top_per_type,
+                    metrics_by_id=metrics_by_id,
+                    previous_ranks_by_type=prev_by_type,
                 ),
             }
     return {
@@ -944,6 +1032,35 @@ def validate_rankings(doc: Dict[str, Any], min_items: int = 30) -> List[str]:
                     errors.append(f"{tag}: bad publishedAt {it.get('publishedAt')!r}")
                 if not isinstance(it.get("isShort"), bool):
                     errors.append(f"{tag}: isShort not bool")
+                # 순위 변동 필드 검증 (v0.5.0)
+                is_new_entry = it.get("isNewEntry")
+                prev_rank = it.get("previousRank")
+                r_delta = it.get("rankDelta")
+                stored_rank = it.get("rank")
+                if not isinstance(is_new_entry, bool):
+                    errors.append(f"{tag}: isNewEntry not bool")
+                else:
+                    if is_new_entry:
+                        if prev_rank is not None:
+                            errors.append(f"{tag}: isNewEntry=true with previousRank {prev_rank!r}")
+                        if r_delta is not None:
+                            errors.append(f"{tag}: isNewEntry=true with rankDelta {r_delta!r}")
+                    else:
+                        if not (_is_int(prev_rank) and prev_rank >= 1):
+                            errors.append(f"{tag}: isNewEntry=false with bad previousRank {prev_rank!r}")
+                        elif not _is_int(r_delta):
+                            errors.append(f"{tag}: bad rankDelta {r_delta!r}")
+                        elif _is_int(stored_rank) and r_delta != prev_rank - stored_rank:
+                            errors.append(
+                                f"{tag}: rankDelta {r_delta!r} != previousRank - rank ({prev_rank - stored_rank})"
+                            )
+                if prev_rank is not None and not (_is_int(prev_rank) and prev_rank >= 1):
+                    errors.append(f"{tag}: bad previousRank {prev_rank!r}")
+                if r_delta is not None and not _is_int(r_delta):
+                    errors.append(f"{tag}: bad rankDelta {r_delta!r}")
+                # 카테고리 보정 출처
+                if it.get("categorySource") not in ("rule", "channel"):
+                    errors.append(f"{tag}: bad categorySource {it.get('categorySource')!r}")
                 url = it.get("url", "")
                 if it.get("isShort"):
                     if url != f"https://www.youtube.com/shorts/{vid}":
@@ -1005,6 +1122,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=HISTORY_MAX_AGE_DAYS,
         help="이 기간(일)보다 오래된 기준 관측은 삭제 (기본 35일)",
     )
+    ap.add_argument(
+        "--previous",
+        default=str(ROOT / "public" / "rankings.json"),
+        help="직전 수집본 rankings.json 경로 (순위 변동 비교 기준, 기본 public/rankings.json)",
+    )
     args = ap.parse_args(argv)
 
     if args.now:
@@ -1025,6 +1147,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     history_path = Path(args.history) if args.history else None
     history = load_history(history_path)
     print(f"history: {history_path} entries={len(history)}")
+
+    # 순위 변동 비교용 직전 수집본은 새 순위를 만들기 전에 읽어 둔다.
+    previous_path = Path(args.previous) if args.previous else None
+    previous = load_previous_rankings(previous_path)
+    print(
+        f"previous rankings: {previous_path} "
+        f"({'ok' if previous is not None else 'missing/broken → all new entries'})"
+    )
 
     region_results: Dict[str, List[Dict[str, Any]]] = {}
     for region in ("domestic", "global"):
@@ -1061,6 +1191,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         top_per_type=args.top_per_type,
         history=history,
         history_max_age_days=args.history_max_age_days,
+        previous=previous,
     )
     summary = summarize(doc)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
@@ -1069,6 +1200,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     approx_delta = 0
     delta_items = 0
     delta_hours_min: Optional[float] = None
+    rank_change_counts = {"new": 0, "up": 0, "down": 0, "same": 0}
+    category_source_counts = {"rule": 0, "channel": 0}
     for region in ("domestic", "global"):
         for period in PERIOD_HOURS:
             for it in doc["regions"][region]["periods"][period]["items"]:
@@ -1081,11 +1214,25 @@ def main(argv: Optional[List[str]] = None) -> int:
                         delta_hours_min = dh if delta_hours_min is None else min(delta_hours_min, float(dh))
                     if it.get("viewsApprox"):
                         approx_delta += 1
+                cs = it.get("categorySource", "channel")
+                category_source_counts[cs] = category_source_counts.get(cs, 0) + 1
+                if it.get("isNewEntry"):
+                    rank_change_counts["new"] += 1
+                else:
+                    rd = it.get("rankDelta") or 0
+                    if rd > 0:
+                        rank_change_counts["up"] += 1
+                    elif rd < 0:
+                        rank_change_counts["down"] += 1
+                    else:
+                        rank_change_counts["same"] += 1
     print("viewsPerHourSource:", json.dumps(basis_counts, ensure_ascii=False))
     print(
         f"viewsApprox+delta: {approx_delta}, delta items: {delta_items}, "
         f"min deltaHours: {delta_hours_min}"
     )
+    print("rankChange:", json.dumps(rank_change_counts, ensure_ascii=False))
+    print("categorySource:", json.dumps(category_source_counts, ensure_ascii=False))
 
     errors = validate_rankings(doc, min_items=args.min_items)
     if errors:

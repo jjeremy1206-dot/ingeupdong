@@ -53,5 +53,6 @@ class MainActivity : ComponentActivity() {
         intent?.removeExtra(NotificationTarget.EXTRA_REGION)
         intent?.removeExtra(NotificationTarget.EXTRA_PERIOD)
         intent?.removeExtra(NotificationTarget.EXTRA_VIDEO_ID)
+        intent?.removeExtra(NotificationTarget.EXTRA_CATEGORY)
     }
 }

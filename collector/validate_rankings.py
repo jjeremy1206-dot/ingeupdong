@@ -70,6 +70,29 @@ def main() -> int:
                 f"  viewsPerHourSource: delta={source_counts.get('delta', 0)} avg={source_counts.get('avg', 0)} "
                 f"| viewsApprox=true & delta={approx_delta} | min deltaHours={delta_min_hours}"
             )
+            rank_counts = {"new": 0, "up": 0, "down": 0, "same": 0}
+            cat_source_counts = {"rule": 0, "channel": 0}
+            for region in ("domestic", "global"):
+                for period in fr.PERIOD_HOURS:
+                    for it in doc["regions"][region]["periods"][period]["items"]:
+                        cs = it.get("categorySource")
+                        cat_source_counts[cs] = cat_source_counts.get(cs, 0) + 1
+                        if it.get("isNewEntry"):
+                            rank_counts["new"] += 1
+                        else:
+                            rd = it.get("rankDelta") or 0
+                            if rd > 0:
+                                rank_counts["up"] += 1
+                            elif rd < 0:
+                                rank_counts["down"] += 1
+                            else:
+                                rank_counts["same"] += 1
+            print(
+                f"  rankChange: new={rank_counts['new']} up={rank_counts['up']} "
+                f"down={rank_counts['down']} same={rank_counts['same']} "
+                f"| categorySource: rule={cat_source_counts.get('rule', 0)} "
+                f"channel={cat_source_counts.get('channel', 0)}"
+            )
     history_path = ROOT / "collector" / "history.json"
     if history_path.exists():
         history = fr.load_history(history_path)

@@ -34,8 +34,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.ingeupdong.android.data.RankChange
 import com.ingeupdong.android.data.RankingItem
 import com.ingeupdong.android.data.SortOrder
+import com.ingeupdong.android.data.rankChangeOf
 import com.ingeupdong.android.ui.theme.IngeupColors
 import com.ingeupdong.android.util.formatDuration
 import com.ingeupdong.android.util.formatPublishedKr
@@ -71,6 +73,52 @@ fun RankBadge(rank: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun RankChangeBadge(item: RankingItem, modifier: Modifier = Modifier) {
+    when (val change = rankChangeOf(item)) {
+        is RankChange.Up -> Text(
+            text = "▲${change.amount}",
+            color = IngeupColors.RankUp,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = modifier,
+        )
+        is RankChange.Down -> Text(
+            text = "▼${change.amount}",
+            color = IngeupColors.RankDown,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = modifier,
+        )
+        RankChange.Same -> Text(
+            text = "–",
+            color = IngeupColors.SubInk,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = modifier,
+        )
+        RankChange.New -> Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(IngeupColors.Coral)
+                .padding(horizontal = 4.dp, vertical = 1.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "NEW",
+                color = Color.White,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+        }
+        RankChange.Unknown -> Unit
+    }
+}
+
+@Composable
 fun RankingCard(
     rank: Int,
     item: RankingItem,
@@ -101,8 +149,19 @@ fun RankingCard(
                 .padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RankBadge(rank)
-            Spacer(Modifier.width(9.dp))
+            // 순위 숫자와 바로 옆(아래)에 직전 수집본 대비 순위 변동 배지를 붙인다.
+            // 변동 값은 급상승순 전체 순위 기준 고정이라 필터·정렬을 바꿔도 재계산하지 않는다.
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.width(38.dp),
+            ) {
+                RankBadge(rank)
+                if (rankChangeOf(item) != RankChange.Unknown) {
+                    Spacer(Modifier.height(2.dp))
+                    RankChangeBadge(item)
+                }
+            }
+            Spacer(Modifier.width(7.dp))
             Box(
                 modifier = Modifier
                     .width(128.dp)

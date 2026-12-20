@@ -158,6 +158,45 @@ class RankingDataTest {
     }
 
     @Test
+    fun bundledAsset_hasRankChangeAndCategorySourceFields() {
+        val doc = parseRankings(bundledJson)!!
+        var ruleItems = 0
+        for (region in Region.entries) {
+            for (period in Period.entries) {
+                for (item in selectRankings(doc, region, period, VideoType.ALL)) {
+                    assertTrue(
+                        "$region/$period categorySource=${item.categorySource}",
+                        item.categorySource == "rule" || item.categorySource == "channel",
+                    )
+                    if (item.categorySource == "rule") ruleItems++
+                    if (item.isNewEntry) {
+                        assertNull("$region/$period ${item.videoId} previousRank", item.previousRank)
+                        assertNull("$region/$period ${item.videoId} rankDelta", item.rankDelta)
+                    } else {
+                        assertNotNull("$region/$period ${item.videoId} previousRank", item.previousRank)
+                        assertNotNull("$region/$period ${item.videoId} rankDelta", item.rankDelta)
+                        assertEquals(
+                            "$region/$period ${item.videoId} rankDelta == previousRank - rank",
+                            item.previousRank!! - item.rank,
+                            item.rankDelta,
+                        )
+                    }
+                    assertTrue("rank 1..", item.rank >= 1)
+                    if (item.previousRank != null) assertTrue(item.previousRank!! >= 1)
+                }
+            }
+        }
+        // 보정 규칙이 실제 수집 데이터에 적용된 항목이 있다 (예: 우정잉 영화 리뷰, KBS Drama 선공개 → 영화/드라마)
+        assertTrue("rule-corrected items", ruleItems > 0)
+        val domesticCats = domesticCategories(doc)
+        assertTrue("영화 category: $domesticCats", domesticCats.contains("영화"))
+        assertTrue("드라마 category: $domesticCats", domesticCats.contains("드라마"))
+        // 국내 목록에 실제 항목이 있는 카테고리만 들어간다
+        val domesticAll = Period.entries.flatMap { selectRankings(doc, Region.DOMESTIC, it, VideoType.ALL) }
+        assertEquals(domesticAll.map { it.category }.toSet(), domesticCats.toSet())
+    }
+
+    @Test
     fun parseRankings_rejectsBrokenInput() {
         assertNull(parseRankings(""))
         assertNull(parseRankings("not json"))

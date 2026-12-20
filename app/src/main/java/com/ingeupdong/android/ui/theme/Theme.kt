@@ -22,6 +22,10 @@ object IngeupColors {
     val Silver = Color(0xFFFF8A5C)
     val Bronze = Color(0xFFE9A23B)
     val RankPlainBg = Color(0xFFF7EEEB)
+    /** 순위 상승 표시(빨강 계열) */
+    val RankUp = Color(0xFFE5322D)
+    /** 순위 하락 표시(파랑 계열) */
+    val RankDown = Color(0xFF2F6FDE)
 }
 
 private val LightColors = lightColorScheme(

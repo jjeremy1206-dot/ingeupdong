@@ -45,11 +45,19 @@ data class PeriodData(
 @Serializable
 data class RankingItem(
     val rank: Int = 0,
+    /** 직전 수집본의 같은 지역·기간·형식 목록 순위 (없으면 null). */
+    val previousRank: Int? = null,
+    /** previousRank - rank. 상승이면 양수, 하락이면 음수, 신규 진입·비교 불가면 null. */
+    val rankDelta: Int? = null,
+    /** 직전 수집본의 같은 형식 목록에 없던 신규 진입이면 true. (예전 데이터 기본 false) */
+    val isNewEntry: Boolean = false,
     val videoId: String,
     val title: String,
     val channelId: String = "",
     val channelName: String = "",
     val category: String = "",
+    /** 카테고리 출처: "rule"(영상 단위 보정 규칙 적용) | "channel"(채널 카테고리 유지). */
+    val categorySource: String = "channel",
     val views: Long = 0L,
     /**
      * 시간당 조회수 증가 속도(급상승 지표), 소수 첫째 자리.

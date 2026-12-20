@@ -15,6 +15,8 @@ import com.ingeupdong.android.data.pickNewerDocument
 import com.ingeupdong.android.notifications.NewTopCheckWorker
 import com.ingeupdong.android.notifications.NewTopStore
 import com.ingeupdong.android.notifications.baselineFrom
+import com.ingeupdong.android.notifications.InterestCategoryStore
+import com.ingeupdong.android.notifications.interestBaselineFrom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,10 @@ data class RankingUiState(
     val newTopNotificationEnabled: Boolean = false,
     /** 알림 권한 거부 등으로 켜지 못한 이유 한 줄 안내. */
     val notificationNotice: String? = null,
+    /** 관심 카테고리 알림으로 켜 둔 국내 카테고리 (기본 모두 꺼짐, 기기에 저장). */
+    val interestCategories: Set<String> = emptySet(),
+    /** 관심 카테고리 알림 권한 거부 등 한 줄 안내. */
+    val interestNotice: String? = null,
     /** 알림 탭으로 화면을 옮길 때마다 증가 — 목록을 맨 위로 되돌리는 데 쓴다. */
     val navNonce: Int = 0,
 )
@@ -56,8 +62,12 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
 
     private val repository = RankingRepository(application)
     private val newTopStore = NewTopStore(application)
+    private val interestStore = InterestCategoryStore(application)
     private val _state = MutableStateFlow(
-        RankingUiState(newTopNotificationEnabled = newTopStore.enabled),
+        RankingUiState(
+            newTopNotificationEnabled = newTopStore.enabled,
+            interestCategories = interestStore.selectedCategories.toSet(),
+        ),
     )
     val state: StateFlow<RankingUiState> = _state.asStateFlow()
 
@@ -100,13 +110,15 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectSortOrder(sortOrder: SortOrder) = _state.update { it.copy(sortOrder = sortOrder) }
     fun openInfo() = _state.update { it.copy(infoVisible = true) }
-    fun closeInfo() = _state.update { it.copy(infoVisible = false, notificationNotice = null) }
+    fun closeInfo() = _state.update {
+        it.copy(infoVisible = false, notificationNotice = null, interestNotice = null)
+    }
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     /**
      * 새 1위 알림 토글.
      * 켤 때는 현재 문서로 기준(updatedAt·국내/국외 일간 1위 videoId)만 조용히 저장하고(알림 없음)
-     * 6시간 주기 WorkManager 작업을 등록한다. 끌 때는 작업을 취소한다.
+     * 6시간 주기 WorkManager 작업을 등록한다. 끕니다. 관심 카테고리 알림이 켜져 있으면 작업은 유지한다.
      */
     fun setNewTopNotificationEnabled(enabled: Boolean) {
         val app = getApplication<Application>()
@@ -123,11 +135,56 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
                 it.copy(newTopNotificationEnabled = true, notificationNotice = null)
             }
         } else {
-            NewTopCheckWorker.cancel(app)
             newTopStore.clearBaseline()
+            // 관심 카테고리 알림이 남아 있으면 같은 주기 작업을 계속 써야 한다.
+            if (interestStore.selectedCategories.isEmpty()) NewTopCheckWorker.cancel(app)
             _state.update {
                 it.copy(newTopNotificationEnabled = false, notificationNotice = null)
             }
+        }
+    }
+
+    /**
+     * 관심 카테고리 알림 토글(국내 카테고리 복수 선택, 기본 모두 꺼짐).
+     * 새 1위 알림과 독립 동작하며, 켤 때는 현재 문서로 기준만 저장하고 알림을 보내지 않는다.
+     * 선택이 하나라도 있거나 새 1위 알림이 켜져 있으면 같은 6시간 WorkManager 작업을 유지한다.
+     */
+    fun setInterestCategoryEnabled(category: String, enabled: Boolean) {
+        val app = getApplication<Application>()
+        val target = category.trim()
+        if (target.isEmpty()) return
+        val current = interestStore.selectedCategories
+        val updated = if (enabled) {
+            if (target in current) current else current + target
+        } else {
+            current.filterNot { it == target }
+        }
+        interestStore.selectedCategories = updated
+        if (updated.isEmpty()) {
+            interestStore.clearState()
+        } else if (enabled) {
+            val document = _state.value.document
+            if (document != null) {
+                // 기준은 지금 문서로 맞추되, 기존 카테고리의 스팸 방지(마지막 알림 시각)는 유지한다.
+                val previous = interestStore.loadState()
+                val baseline = interestBaselineFrom(document, updated)
+                val merged = if (previous != null) {
+                    baseline.copy(lastNotifiedAtMillis = previous.lastNotifiedAtMillis.filterKeys { it in updated })
+                } else {
+                    baseline
+                }
+                interestStore.saveState(merged)
+            } else {
+                interestStore.clearState()
+            }
+        }
+        if (updated.isNotEmpty() || newTopStore.enabled) {
+            NewTopCheckWorker.schedule(app)
+        } else {
+            NewTopCheckWorker.cancel(app)
+        }
+        _state.update {
+            it.copy(interestCategories = updated.toSet(), interestNotice = null)
         }
     }
 
@@ -142,16 +199,30 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** 알림을 탭해 들어왔을 때 해당 영상이 있는 탭(국내/국외 · 일간)으로 이동한다. */
-    fun applyNotificationTarget(region: Region, period: Period) {
+    /** 관심 카테고리 알림을 켜려는데 알림 권한이 거부된 경우: 꺼진 상태 유지 + 한 줄 안내. */
+    fun onInterestNotificationPermissionDenied() {
+        _state.update {
+            it.copy(
+                interestNotice = "알림 권한이 거부되어 관심 카테고리 알림을 켤 수 없어요. 기기 설정에서 알림을 허용해 주세요.",
+            )
+        }
+    }
+
+    /**
+     * 알림을 탭해 들어왔을 때 해당 화면으로 이동한다.
+     * 새 1위 알림이면 국내/국외 · 일간, 관심 카테고리 알림이면 국내 일간 + 해당 카테고리 필터가 걸린다.
+     */
+    fun applyNotificationTarget(region: Region, period: Period, category: String? = null) {
+        val targetCategory = category?.trim()?.takeIf { it.isNotEmpty() }
         _state.update {
             it.copy(
                 region = region,
                 period = period,
                 videoType = VideoType.ALL,
-                category = null,
+                category = targetCategory,
                 sortOrder = SortOrder.RISING,
                 notificationNotice = null,
+                interestNotice = null,
                 navNonce = it.navNonce + 1,
             )
         }

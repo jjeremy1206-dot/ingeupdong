@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +76,7 @@ import com.ingeupdong.android.data.SortOrder
 import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.channelCount
+import com.ingeupdong.android.data.domesticCategories
 import com.ingeupdong.android.data.selectRankings
 import com.ingeupdong.android.notifications.NewTopNotifier
 import com.ingeupdong.android.notifications.NotificationTarget
@@ -98,10 +100,10 @@ fun InguepDongApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    // 새 1위 알림을 탭해 앱이 열리면 해당 영상이 있는 탭(국내/국외 · 일간)으로 이동한다.
+    // 알림을 탭해 앱이 열리면 해당 화면(국내/국외 · 일간, 관심 카테고리 알림이면 국내 일간 + 카테고리 필터)으로 이동한다.
     LaunchedEffect(navTarget) {
         val target = navTarget ?: return@LaunchedEffect
-        viewModel.applyNotificationTarget(target.region, target.period)
+        viewModel.applyNotificationTarget(target.region, target.period, target.category)
         onNavTargetHandled()
     }
 
@@ -171,6 +173,8 @@ fun InguepDongApp(
             onRefresh = viewModel::refresh,
             onNewTopNotificationChange = viewModel::setNewTopNotificationEnabled,
             onNotificationPermissionDenied = viewModel::onNotificationPermissionDenied,
+            onInterestCategoryToggle = viewModel::setInterestCategoryEnabled,
+            onInterestPermissionDenied = viewModel::onInterestNotificationPermissionDenied,
         )
     }
 }
@@ -505,6 +509,8 @@ private fun InfoDialog(
     onRefresh: () -> Unit,
     onNewTopNotificationChange: (Boolean) -> Unit,
     onNotificationPermissionDenied: () -> Unit,
+    onInterestCategoryToggle: (String, Boolean) -> Unit,
+    onInterestPermissionDenied: () -> Unit,
 ) {
     val document = state.document
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -616,6 +622,13 @@ private fun InfoDialog(
                         notice = state.notificationNotice,
                         onToggle = onNewTopNotificationChange,
                         onPermissionDenied = onNotificationPermissionDenied,
+                    )
+                    InterestCategorySettingsSection(
+                        categories = domesticCategories(document),
+                        selected = state.interestCategories,
+                        notice = state.interestNotice,
+                        onToggle = onInterestCategoryToggle,
+                        onPermissionDenied = onInterestPermissionDenied,
                     )
                     InfoSection(title = "원격 피드") {
                         Text(
@@ -749,13 +762,7 @@ private fun NotificationSettingsSection(
                         onToggle(true)
                     }
                 },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = IngeupColors.Coral,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = IngeupColors.Outline,
-                    uncheckedBorderColor = IngeupColors.Outline,
-                ),
+                colors = ingeupSwitchColors(),
             )
         }
         if (!notice.isNullOrBlank()) {
@@ -769,6 +776,102 @@ private fun NotificationSettingsSection(
         }
     }
 }
+
+/**
+ * 정보/설정 영역의 "관심 카테고리 알림" 섹션(기본 모두 꺼짐).
+ * 국내 카테고리 목록에서 복수 선택 토글을 제공하고, 새 1위 알림과 독립적으로 동작한다.
+ * Android 13+ 에서는 알림 권한을 처음 켤 때만(토글을 켜는 시점에) 요청하고,
+ * 거부되면 꺼진 상태로 되돌리고 이유를 한 줄로 안내한다.
+ */
+@Composable
+private fun InterestCategorySettingsSection(
+    categories: List<String>,
+    selected: Set<String>,
+    notice: String?,
+    onToggle: (String, Boolean) -> Unit,
+    onPermissionDenied: () -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pendingCategory = remember { mutableStateOf<String?>(null) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val category = pendingCategory.value
+        pendingCategory.value = null
+        if (granted) {
+            if (category != null) onToggle(category, true)
+        } else {
+            onPermissionDenied()
+        }
+    }
+    InfoSection(title = "관심 카테고리 알림") {
+        Text(
+            text = "국내 일간 랭킹에서 선택한 카테고리의 1위가 바뀌면 알려 드려요. 새 1위 알림과 따로 동작하며 기본은 모두 꺼짐입니다. (카테고리당 하루 1건 · 한 번에 최대 3건)",
+            fontSize = 11.5.sp,
+            color = IngeupColors.SubInk,
+            lineHeight = 16.sp,
+        )
+        Spacer(Modifier.height(6.dp))
+        if (categories.isEmpty()) {
+            Text(
+                text = "표시할 국내 카테고리가 없어요.",
+                fontSize = 12.sp,
+                color = IngeupColors.SubInk,
+            )
+        }
+        categories.forEach { category ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 1.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = category,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = IngeupColors.Ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = category in selected,
+                    onCheckedChange = { wantOn ->
+                        if (!wantOn) {
+                            onToggle(category, false)
+                        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            !NewTopNotifier.canPostNotifications(context)
+                        ) {
+                            // 알림 권한은 처음 켤 때만(토글을 켜는 시점에) 요청한다.
+                            pendingCategory.value = category
+                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            onToggle(category, true)
+                        }
+                    },
+                    colors = ingeupSwitchColors(),
+                )
+            }
+        }
+        if (!notice.isNullOrBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = notice,
+                fontSize = 11.5.sp,
+                color = IngeupColors.CoralDeep,
+                lineHeight = 16.sp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ingeupSwitchColors() = SwitchDefaults.colors(
+    checkedThumbColor = Color.White,
+    checkedTrackColor = IngeupColors.Coral,
+    uncheckedThumbColor = Color.White,
+    uncheckedTrackColor = IngeupColors.Outline,
+    uncheckedBorderColor = IngeupColors.Outline,
+)
 
 private fun openYouTube(context: Context, item: RankingItem) {
     val url = youtubeUrlFor(item)

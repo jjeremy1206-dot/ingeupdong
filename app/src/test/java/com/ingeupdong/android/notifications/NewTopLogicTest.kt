@@ -214,5 +214,18 @@ class NewTopLogicTest {
         // 알 수 없는 지역이면 null
         assertNull(NotificationTarget.fromKeys("unknown", "daily", "AAAAAAAAAAA"))
         assertNull(NotificationTarget.fromKeys(null, "daily", "AAAAAAAAAAA"))
+
+        // 관심 카테고리 알림 목적지: 국내 일간 + 카테고리 필터
+        val interest = NotificationTarget.fromKeys("domestic", "daily", "GBBBBBBBBBB", "게임")
+        assertNotNull(interest)
+        assertEquals(Region.DOMESTIC, interest!!.region)
+        assertEquals(Period.DAILY, interest.period)
+        assertEquals("GBBBBBBBBBB", interest.videoId)
+        assertEquals("게임", interest.category)
+        // 카테고리 없는 새 1위 알림은 category null
+        assertNull(domestic!!.category)
+        // 빈 카테고리는 null 로 정리
+        val blankCat = NotificationTarget.fromKeys("domestic", "daily", null, "  ")
+        assertNull(blankCat!!.category)
     }
 }
