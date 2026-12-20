@@ -25,6 +25,13 @@
   - 결과가 없으면 안내 문구와 **"유튜브에서 바로 검색하기"** 버튼을 보여 주고, 누르면 `https://www.youtube.com/results?search_query={URL 인코딩된 검색어}` 를 외부 유튜브 앱/브라우저로 엽니다(공백은 `%20`, UTF-8 인코딩).
   - 구현: `data/RankingFilters.kt`(`SearchOccurrence`·`RankingSearchHit`·`searchRankings`), `ui/AppViewModel.kt`(`searchVisible`·`searchQuery` 상태와 `openedSearch`·`closedSearch`·`withSearchQuery`·`isSearching`·`searchResults`, `openSearch`·`closeSearch`·`setSearchQuery`), `util/YoutubeLinks.kt`(`youtubeSearchUrl`·`encodeYoutubeQuery`), `ui/InguepDongApp.kt`(`SearchInputBar`·`SearchContent`·`SearchNoResult`), `ui/components/RankingCard.kt`(뱃지 문구·순위 변동 숨김 옵션).
   - 단위 테스트: `RankingSearchTest`(8), `AppViewModelSearchTest`(7), `YoutubeLinksTest`(5 — 검색 주소 인코딩 포함).
+- **`요리` 카테고리 추가(2026-12-21, 데이터 갱신)**: 앱 버전은 v0.6.3 그대로이며, 앱이 `rankings.json`의 `category`를 동적으로 읽으므로 APK/AAB 재빌드·재설치 없이 바로 반영됩니다.
+  - 기존 국내 채널 중 요리·레시피·셰프·베이킹 중심 61곳을 `요리`로 재분류했습니다(백종원 PAIK JONG WON·승우아빠·육식맨 YOOXICMAN·1분요리 뚝딱이형·취미로 요리하는 남자 Yonam·정호영의 오늘도 요리 Kitchen Caden·이연복의 복주머니·수빙수tv sooBingsoo 등). 단순 먹방·일상 채널은 `먹방·일상`을 유지했습니다.
+  - YouTube 공개 검색 + 채널 RSS 검증(실제 `UC…` ID·최근 30일 내 업로드·ID/이름 중복 없음)으로 한국 인기 요리·베이킹·셰프·레시피 채널 61곳을 추가했습니다(김대석 셰프TV·아하부장_JOHNCOOK·임성근 임짱TV·여경옥의 옥사부tv·셰프이원일·빅마마 이혜정·강레오 걍레오·알토란 - 집밥 레시피·진영 Jinyeong·J'adore자도르·Benny Cake베니 케이크·쿡톡 (빛 & 소금)·추추의 한끼식사 등). 최근 30일 내 업로드가 없는 후보(예: 쿠킹하루 Cooking Haru, 최근 업로드 64일 전)는 제외했습니다.
+  - 국외는 기존 `음식` 카테고리 5곳(Nick DiGiovanni·Gordon Ramsay·Joshua Weissman·Jamie Oliver·Tasty)을 `요리`로 바꾸고, Binging with Babish·Maangchi·kennysong·NYT Cooking·Allrecipes 5곳을 추가했습니다.
+  - 결과: 국내 `요리` 122곳 · 국외 `요리` 10곳, 전체 국내 3,223곳 · 국외 174곳 · 총 3,397곳. 닉네임은 채널 RSS 피드 제목 기준입니다.
+  - 보수적 영상 단위 보정 규칙 `recipe_title`을 추가했습니다(요리 계열 채널명 + 제목의 조리법 신호 + 음식 신호가 모두 있을 때만 `요리`로 보정).
+  - `public/rankings.json` 국내 `요리` 영상: 일간 5 · 주간 3 · 월간 5 (예: 빵실베이킹 BBangsil, NamCook 남쿡, 라꼰즈 | Rakkonz, 만원요리 최씨남매, 고기남자). 국외 `요리`: 일간 10 · 주간 10 · 월간 15.
 - **국내 채널 대폭 확장 · 직캠·반려동물 보강(2026-12-21, 데이터 갱신)**: 앱 버전은 v0.6.3 그대로(서버 데이터 `channels.json`·`rankings.json`·`history.json` 만 갱신, APK/AAB 재빌드는 없음).
   - **국내 348곳 → 3,162곳(+2,814곳)**, 국외 169곳 유지 — 총 **3,331곳**.
   - 필수 추가: **서재로** (`서재로36`, `UCf-k_BU6RbS42L7MJXzovaA`, `여행`), **채코제** (`채코제 Channel Korean Jay`, `UCaoqDZPllYXLAH_5OBRLLrw`, `여행`), **찰스엔터** (`UCCZ-gBdN59pF39tbm16xvdQ`, `예능·토크`).
@@ -132,10 +139,10 @@ ingeupdong-android/
 ├── collector/
 │   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
 │   ├── history.json                       # 전체 후보 기준 관측 히스토리 (순위 400개=형식당 200개로 자르기 전, 35일 만료)
-│   ├── channels.json                      # 수집 대상 채널 목록 (국내 3162 · 국외 169)
+│   ├── channels.json                      # 수집 대상 채널 목록 (국내 3223 · 국외 174)
 │   ├── category_rules.py                  # 영상 단위 카테고리 보정 규칙표 (보수적, categorySource=rule)
 │   ├── validate_rankings.py               # rankings.json 스키마·정렬·delta·순위변동 근거 검증 CLI
-│   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (39개)
+│   ├── test_fetch_rankings.py             # 수집기·카테고리 규칙 단위·스키마 테스트 (40개)
 │   └── discover.py                        # 채널 ID 찾기 보조 스크립트
 ├── public/rankings.json                   # 원격 피드(GitHub Pages) 배포용 사본
 ├── public/privacy.html                    # 한국어 개인정보처리방침 (gh-pages 루트로 배포)
@@ -187,8 +194,8 @@ python3 -m unittest collector/test_fetch_rankings.py -v
 
 ### 채널 구성 (2026-12-21 기준)
 
-- **국내 3,162곳**: 예능·토크 327 · 이슈·정보 599 · 먹방·일상 724 · **여행 145** · 스포츠·기타 295 · 게임 275 · **음악 318(10.1%)** · IT·과학 268 · 드라마 42 · 키즈 62 · 영화 107
-  - 2026-12-21에 국내 채널을 348곳에서 3,162곳으로 +2,814곳 확장했습니다(구독자 5만 이상 활성 채널 중심 + 직캠·반려동물 채널 보강, 외국 전용 채널 제외). 음악 비중은 10.1%로 15% 이하 제한을 지켰습니다.
+- **국내 3,223곳**: 예능·토크 326 · 이슈·정보 599 · 먹방·일상 664 · **요리 122** · **여행 145** · 스포츠·기타 295 · 게임 275 · **음악 318(9.9%)** · IT·과학 268 · 드라마 42 · 키즈 62 · 영화 107
+  - 2026-12-21에 국내 채널을 348곳에서 3,162곳으로 +2,814곳 확장한 뒤, 같은 날 `요리` 카테고리를 추가하면서 요리·레시피·셰프·베이킹 중심 61곳을 재분류하고 RSS로 검증한 활성 요리 채널 61곳을 더했습니다(국내 3,223곳). 음악 비중은 9.9%로 15% 이하 제한을 지켰습니다.
   - v0.6.3에서 국내 채널을 120곳에서 348곳으로 +228곳 확장했습니다. 기존 120곳은 그대로 두고, YouTube 공개 검색(`discover.py` 방식)으로 후보를 모아 채널 RSS·동영상 탭에서 실제 채널명·최근 30일 내 업로드를 확인한 뒤 추가했습니다. 음악은 23곳(6.6%)으로 제한해 쏠림을 막았습니다.
   - 신규 카테고리: `IT·과학`(잇섭·테크몽·UNDERkg·뻘짓연구소·안될과학·과학드림·YTN 사이언스·EBS 컬렉션 사이언스·조코딩 등), `영화`(지무비·김시선·어퍼컷Tube·무비띵크·B tv 이동진의 파이아키아 등), `드라마`(SBS 스브스 Drama·JTBC Drama·옛드·SBS Catch·ENA·TVING 티빙 등), `키즈`(EBS 키즈·미니특공대TV·베이비버스·꼬마버스 타요·주니토니·브레드이발소 등).
   - 카테고리 보정 규칙(`collector/category_rules.py`)은 그대로 적용되어 일부 영상이 `영화`·`드라마`·`키즈` 로 옮겨집니다(예: 우정잉의 《어벤져스: 둠스데이》 리뷰 → 영화, KBS Drama `[41화 선공개]` → 드라마, 뽀로로 쇼츠 → 키즈).
@@ -197,7 +204,7 @@ python3 -m unittest collector/test_fetch_rankings.py -v
     채널십오야·뜬뜬·TEO·빠더너스·크크조이(Joy), 사피엔스 스튜디오·보다 BODA·김작가 TV·KBS/EBS 다큐, 곽튜브·원지의하루·우정잉·만개의레시피,
     동수칸TV·랄로·강지·PAKA, SPOTV·MBC Sports+·KBS N SPORTS·스포타임 등 다양한 인기 채널을 보강했습니다.
   - 결과(2026-12-21 00:49 KST 수집 기준, 국내 400개) 국내 주간 음악은 34개(8.5%), 월간 48개(12.0%), 일간 23개(5.8%)입니다.
-- **국외 169곳**: 기존 구성 유지 (스포츠·뉴스·게임·코미디·크리에이터·테크 등)
+- **국외 174곳**: 기존 169곳 구성 유지 + `요리` 10곳(기존 `음식` 5곳 명칭 변경 + Binging with Babish·Maangchi·kennysong·NYT Cooking·Allrecipes 추가)
 
 ### `collector/history.json` (전체 후보 기준 관측 히스토리)
 
@@ -253,7 +260,7 @@ python3 -m unittest collector/test_fetch_rankings.py -v
 | `videoId` | 유튜브 영상 ID (11자) |
 | `title` | 영상 제목 (원문) |
 | `channelId` / `channelName` | 채널 |
-| `category` | 영상 카테고리 — 기본은 수집 채널 분류(국내: 예능·토크, 이슈·정보, 먹방·일상, 여행, 게임, 스포츠·기타, 음악 + 규칙 보정으로 영화·드라마·키즈 / 국외: 스포츠, 뉴스, 게임, 크리에이터 등) |
+| `category` | 영상 카테고리 — 기본은 수집 채널 분류(국내: 예능·토크, 이슈·정보, 먹방·일상, 요리, 여행, 게임, 스포츠·기타, 음악, IT·과학, 영화, 드라마, 키즈 / 국외: 스포츠, 뉴스, 게임, 크리에이터, 요리 등) |
 | `categorySource` | `"rule"`(보수적 영상 단위 보정 규칙 적용) 또는 `"channel"`(채널 카테고리 유지) |
 | `views` | 누적 조회수(정수) |
 | `viewsPerHour` | **시간당 조회수 증가 속도** — 기본 정렬 기준. `delta`면 `deltaViewsPerHour`, `avg`면 `round(views / max(경과시간 + 2.0, 2.0), 1)` |
@@ -310,7 +317,7 @@ $JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
 - Android 단위 테스트 72개(변형별): `FormattersTest`, `YoutubeLinksTest`(영상 주소 + v0.6.3 검색 주소 인코딩), `RankingSearchTest`(v0.6.3 검색: 공백 제거·대소문자 무시, 제목·채널명 일치, 전체 지역/기간/일반·쇼츠 검색과 videoId 중복 정리, 순위/구분 뱃지 문구, 정렬, 빈 검색어·문서 없음, 번들 데이터 원이 채널 검색), `AppViewModelSearchTest`(v0.6.3 검색 상태 전이·전체 문서 검색 결과), `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `StaleDataBannerTest`(오래된 데이터 배너: 11h59m·11h59m59s 미표시, 정확히 12h00m 이상 표시, 누락(null·빈 값)·파싱 실패·미래 시각 미표시, `M월 d일 HH:mm` KST 24시간제 포맷·연도 경계·오프셋 입력), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
-- 수집기 테스트: `collector/test_fetch_rankings.py` (총 39개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
+- 수집기 테스트: `collector/test_fetch_rankings.py` (총 40개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈·요리 제목 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
 
 ## 스토어 스크린샷 (`store/screenshots/`, v0.6.2)
 
@@ -337,7 +344,7 @@ Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace
 
 ## 알려진 한계
 
-- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 3,331개 채널(국내 3,162·국외 169)의 최근 업로드 기준입니다.
+- 무료 공개 경로(채널 RSS는 최근 15개 업로드)만 사용하므로, 한 채널의 모든 영상을 전수 조사하는 것은 아닙니다. 수집 대상 3,397개 채널(국내 3,223·국외 174)의 최근 업로드 기준입니다.
 - 동영상 탭에서 보강한 항목은 조회수·업로드 시각이 YouTube 표시값 기반 근사치(`viewsApprox: true`)입니다. v0.4.0부터 이 항목들은 증가량 계산에서 완전히 제외되어 `viewsPerHour` 는 항상 평균 속도(`views / (경과시간 + 2시간)`)로만 계산합니다.
 - 조회수는 수집 시점 기준이며 이후 변동됩니다. `viewsPerHour`는 수집 시점의 `views`와 `updatedAt` 기준 값입니다.
 - `delta` 기반 `viewsPerHour`는 기준 관측과의 간격이 최소 1시간 이상일 때만 새로 계산하며, 간격이 1시간 미만이면 직전에 측정한 증가 속도를 그대로 사용합니다. 두 관측 사이 조회수가 그대로인 정확 조회수 영상은 `viewsPerHour = 0.0` 으로 계산되어 목록 아래로 내려갑니다.

@@ -698,7 +698,7 @@ class ChannelsConfigTest(unittest.TestCase):
         cats = Counter(c["category"] for c in domestic)
         # 음악(아이돌 뮤비) 비중은 15% 이하로 제한
         self.assertLessEqual(cats["음악"] / len(domestic), 0.15, f"music channels: {cats['음악']}/{len(domestic)}")
-        for cat in ("음악", "예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타", "여행"):
+        for cat in ("음악", "예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타", "여행", "요리"):
             self.assertIn(cat, cats)
         for cat in ("예능·토크", "이슈·정보", "먹방·일상", "게임", "스포츠·기타"):
             self.assertGreaterEqual(cats[cat], 10, f"{cat}: {cats[cat]}")
@@ -708,6 +708,20 @@ class ChannelsConfigTest(unittest.TestCase):
         self.assertIn("곽튜브", travel_names)
         self.assertIn("원지의하루", travel_names)
         self.assertIn("빠니보틀 Pani Bottle", travel_names)
+        # v0.7.0: 요리 카테고리 분리 (기존 먹방·일상·예능에서 이동 + 인기 요리·베이킹·셰프 채널 추가)
+        self.assertGreaterEqual(cats["요리"], 20, f"요리: {cats['요리']}")
+        cook_names = {c["name"] for c in domestic if c["category"] == "요리"}
+        for name in (
+            "백종원 PAIK JONG WON",
+            "승우아빠",
+            "육식맨 YOOXICMAN",
+            "1분요리 뚝딱이형",
+            "취미로 요리하는 남자 Yonam",
+            "김대석 셰프TV",
+            "아하부장_JOHNCOOK",
+            "수빙수tv sooBingsoo",
+        ):
+            self.assertIn(name, cook_names, name)
         # 국내/국외 채널 ID 중복 없음
         global_ids = {c["id"] for c in doc["global"]}
         self.assertFalse(set(ids) & global_ids)
@@ -945,6 +959,30 @@ class CategoryRulesTest(unittest.TestCase):
         self.assertEqual(
             cr.classify_category("이건 진짜 UFC잖아 ···  #shorts #코파이탈리아", "스포타임", "스포츠·기타"),
             ("스포츠·기타", "channel"),
+        )
+
+    def test_recipe_title_rule_moves_misplaced_cooking_channel_recipe(self):
+        # 요리 이름 채널이 다른 카테고리로 묶여 있어도 제목이 명확한 레시피면 요리
+        cat, src = cr.classify_category("초간단 김치찌개 황금 레시피 공개", "홈쿡 레시피", "먹방·일상")
+        self.assertEqual((cat, src), ("요리", "rule"))
+        # 이미 요리인 채널은 그대로
+        self.assertEqual(
+            cr.classify_category("초간단 김치찌개 황금 레시피", "홈쿡 레시피", "요리"), ("요리", "channel")
+        )
+        # 요리 이름이 아닌 ASMR 먹방 채널은 제목에 레시피가 있어도 유지
+        self.assertEqual(
+            cr.classify_category("ASMR 먹방 & 레시피 떡볶이", "설기양SULGI", "먹방·일상"),
+            ("먹방·일상", "channel"),
+        )
+        # 조리법 신호가 없는 일반 먹방 제목은 유지
+        self.assertEqual(
+            cr.classify_category("오늘 점심 뭐 먹지? 맛집 투어", "홈쿡 레시피", "먹방·일상"),
+            ("먹방·일상", "channel"),
+        )
+        # 음식 신호가 없는 DIY 만들기는 요리로 보지 않는다
+        self.assertEqual(
+            cr.classify_category("치이카와 만들기 DIY", "요리 놀이터", "먹방·일상"),
+            ("먹방·일상", "channel"),
         )
 
     def test_every_rule_has_conditions_and_no_rule_matches_category_target(self):

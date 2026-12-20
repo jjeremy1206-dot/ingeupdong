@@ -67,6 +67,23 @@ CATEGORY_RULES: Tuple[CategoryRule, ...] = (
         source_categories=frozenset({"스포츠·기타", "예능·토크", "먹방·일상"}),
         channel_pattern=re.compile(r"^(?:핑크퐁|뽀로로)"),
     ),
+    CategoryRule(
+        rule_id="recipe_title",
+        description=(
+            "요리·레시피·셰프 계열 채널명인데 먹방·일상 등으로 묶인 채널의 영상 제목에 "
+            "레시피·만드는 법 같은 조리법 신호와 음식 신호가 함께 있으면 요리"
+        ),
+        target="요리",
+        source_categories=frozenset({"먹방·일상", "예능·토크", "이슈·정보", "스포츠·기타"}),
+        channel_pattern=re.compile(r"(?:요리|레시피|셰프|쿡|베이킹|집밥|주방|조리)"),
+        title_all=(
+            re.compile(r"레시피|만드는\s*법|만들기|끓이는\s*법|굽는\s*법|조리법|황금\s*비율"),
+            re.compile(
+                r"요리|반찬|국|찌개|탕|빵|케이크|쿠키|소스|양념|밥|면|고기|생선|채소|김치|"
+                r"디저트|간식|도시락|재료|밀프렙|집밥"
+            ),
+        ),
+    ),
 )
 
 
