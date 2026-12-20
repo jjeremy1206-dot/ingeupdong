@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ingeup_background">#FFFFF8F6</color>
+    <color name="ingeup_primary">#FFFF4B3E</color>
+    <color name="ic_launcher_background_fallback">#FFFF5A45</color>
+</resources>

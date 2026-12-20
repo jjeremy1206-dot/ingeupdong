@@ -1,0 +1,1446 @@
+{
+ "domestic": [
+  {
+   "id": "UCiwQRG2sCcfjKkgxMEdJGPg",
+   "name": "엠뚜루마뚜루 : MBC 공식 종합 채널",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCiBr0bK06imaMbLc8sAEz0A",
+   "name": "MBCentertainment",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCmjNKt6kITwaZTqvWuaSPLg",
+   "name": "SBS Entertainment",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCK1sVuXaDvJeNwl9noN5nOA",
+   "name": "KBS Entertain",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCFL1sCAksD6_7JIZwwHcwjQ",
+   "name": "JTBC Entertainment",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UC78PMQprrZTbU0IlMDsYZPw",
+   "name": "tvN Joy",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UC9w-h_ciMmX64TcLRcb1xPg",
+   "name": "tvN DRAMA",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCsRIHt5FkbGc6cQtCxt-ufA",
+   "name": "tvN D ENT",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UC7lb15P-Hux7A5gBuhCxtuQ",
+   "name": "MBCdrama",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UChpjIaEgwtDZtmWEkzFulSA",
+   "name": "KBS Drama",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCWYzc_p0GgfCepIWDHGFmEg",
+   "name": "디글 :Diggle",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCaKod3X1Tn4c7Ci0iUKcvzQ",
+   "name": "런닝맨 - 스브스 공식 채널",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCx6jsZ02B4K3SECUrkgPyzg",
+   "name": "놀면 뭐하니?",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UC920m3pMPH45qztdhppZhwA",
+   "name": "유 퀴즈 온 더 튜브",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCYt4Sto4vj6JMMDnEaUB6Iw",
+   "name": "나혼자산다 STUDIO",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UC_U34UlsS9Mp5ZgvsEA7irw",
+   "name": "그것이 알고싶다",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCskIKQGpjI5sG2ZLtWLYSmw",
+   "name": "미스&미스터트롯",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCiEEF51uRAeZeCo8CJFhGWw",
+   "name": "Netflix Korea 넷플릭스 코리아",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCym5538xAEEppbridXozfgw",
+   "name": "wavve 웨이브",
+   "category": "방송·예능"
+  },
+  {
+   "id": "UCtybqqaTj6Nx74Azdz1KrsA",
+   "name": "tvN SPORTS",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCkinYTS9IHqOEwR1Sze2JTw",
+   "name": "SBS 뉴스",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCcQTRi69dsVYHN3exePtZ1A",
+   "name": "KBS News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCsU-I-vHLiaMfV_ceaYz5rQ",
+   "name": "JTBC News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCF4Wxdo3inmxP-Y59wXDsFw",
+   "name": "MBCNEWS",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCj3_t5p4L4aFsvdW3uHjnnw",
+   "name": "연합뉴스 Yonhapnews",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCTHCOPwqNfZ0uiKOvFyhGwg",
+   "name": "연합뉴스TV",
+   "category": "뉴스"
+  },
+  {
+   "id": "UChlgI3UHCOnwUGzWzbJ3H5w",
+   "name": "YTN",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCfq4V1DAuaojnr2ryvWNysw",
+   "name": "채널A News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCWlV3Lz_55UaX4JsMj-z__Q",
+   "name": "뉴스TVCHOSUN",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCG9aFJTZ-lMCHAiO1KJsirg",
+   "name": "MBN News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCQabORQKQRHP-iUqe-xIFvg",
+   "name": "스브스뉴스 SUBUSUNEWS",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCHBvfByzuzamrZiL398jopQ",
+   "name": "뉴스1TV",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCugbqfMO94F9guLEb6Olb2A",
+   "name": "한겨레TV",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCdp4_yTBhQmB8E339Lafzow",
+   "name": "조선일보",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCH3mJ-nHxjjny2FJbJaqiDA",
+   "name": "중앙일보",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCbMjg2EvXs_RUGW-KrdM3pw",
+   "name": "SBS Biz 뉴스",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCawCv9kO2UXbTtsK4EammRQ",
+   "name": "MBC PD수첩",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCSnghwknYf04dRFBtOtY8xA",
+   "name": "탐사기획 스트레이트",
+   "category": "뉴스"
+  },
+  {
+   "id": "UChlv4GSd7OQl3js-jkLOnFA",
+   "name": "삼프로TV 3PROTV",
+   "category": "경제"
+  },
+  {
+   "id": "UCF8AeLlUbEpKju6v1H6p8Eg",
+   "name": "한국경제TV",
+   "category": "경제"
+  },
+  {
+   "id": "UCnfwIKyFYRuqZzzKBDt6JOA",
+   "name": "매일경제TV",
+   "category": "경제"
+  },
+  {
+   "id": "UCsJ6RuBiTVWRX156FVbeaGg",
+   "name": "슈카월드",
+   "category": "경제"
+  },
+  {
+   "id": "UCUj6rrhMTR9pipbAWBAMvUQ",
+   "name": "침착맨",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCGX5sP4ehBkihHwt5bs5wvg",
+   "name": "피식대학Psick Univ",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UC1B6SalAoiJD7eHfMUA9QrA",
+   "name": "숏박스",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCXEKwWflysXu312NmIP_dlw",
+   "name": "너덜트",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCUyfkq9e9ZfPzxOW5WQ9rzQ",
+   "name": "MMTG 문명특급",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCwx6n_4OcLgzAGdty0RWCoA",
+   "name": "워크맨-Workman",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCqsPmfRMm0AGTF3mw1VtCnw",
+   "name": "빵송국",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UC-mTngidALJqbjUcTyZMZ8Q",
+   "name": "희재 HEEJAE",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCIUfR-2qcpWqgAIfZJXOLWA",
+   "name": "수빙수tv sooBingsoo",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCxmBxNybpaLO7x61dm0oD8w",
+   "name": "빅민 TV",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCzMNF89HbdtQdn5Lwz4fs7A",
+   "name": "시골쥐TV Country Rat Overland",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCqhdXqj-fa3W8yYwXGg6-zA",
+   "name": "Daily소현",
+   "category": "코미디·크리에이터"
+  },
+  {
+   "id": "UCfpaSruWW3S4dibonKXENjA",
+   "name": "tzuyang쯔양",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UCyn-K7rZLXjGl7VXGweIlcA",
+   "name": "백종원 PAIK JONG WON",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UCA6KBBX8cLwYZNepxlE_7SA",
+   "name": "히밥heebab",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UCoLQZ4ZClFqVPCvvjuiUSRA",
+   "name": "문복희 Eat with Boki",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UC1oXmhvYHVI2bApphh3IzuQ",
+   "name": "정육왕 MeatCreator",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UCaAka9CN4naD3FzHX6AvpqA",
+   "name": "이연복의 복주머니",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UCgsffS7MfKL6YU3r_U3E-aA",
+   "name": "승우아빠",
+   "category": "먹방·요리"
+  },
+  {
+   "id": "UCBkyj16n2snkRg1BAzpovXQ",
+   "name": "우왁굳",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCyHvSKT_bLDYpkv1JjjsLAg",
+   "name": "풍월량",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCDBAVzfX3yZ1hah0FHnOoaA",
+   "name": "괴물쥐 유튜브",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCw1DsweY9b2AKGjV4kGJP1A",
+   "name": "LCK",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCJprx3bX49vNl6Bcw01Cwfg",
+   "name": "T1",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCooLkG0FfrkPBQsSuC95L6w",
+   "name": "리그 오브 레전드",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCNf7wBR7U_C8xAnbYNgu1sw",
+   "name": "스포티비뉴스#스포타임",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCnBht7BrOx-A328KFXgysqQ",
+   "name": "쿠팡플레이 스포츠",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCoVz66yWHzVsXAFG8WhJK9g",
+   "name": "KBO",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCqsKWTIu7IhBjLFZS2s1ULQ",
+   "name": "SBS Sports",
+   "category": "게임·스포츠"
+  },
+  {
+   "id": "UCqXwKu6dKobXEQFhdKtiJLQ",
+   "name": "핑크퐁 (인기 동요・동화)",
+   "category": "키즈"
+  },
+  {
+   "id": "UCPUeGC_AL-OnDQORKhRm6iA",
+   "name": "뽀로로(Pororo)",
+   "category": "키즈"
+  },
+  {
+   "id": "UCLkAepWjdylmXSltofFvsYQ",
+   "name": "BANGTANTV",
+   "category": "음악"
+  },
+  {
+   "id": "UCOmHUn--16B90oW2L6FRR3A",
+   "name": "BLACKPINK",
+   "category": "음악"
+  },
+  {
+   "id": "UCrDkAvwZum-UTjHmzDI2iIw",
+   "name": "officialpsy",
+   "category": "음악"
+  },
+  {
+   "id": "UC3SyT4_WLHzN7JmHQwKQZww",
+   "name": "이지금 [IU Official]",
+   "category": "음악"
+  },
+  {
+   "id": "UC9GtSLeksfK4yuJ_g1lgQbg",
+   "name": "aespa",
+   "category": "음악"
+  },
+  {
+   "id": "UC-Fnix71vRP64WXeo0ikd0Q",
+   "name": "IVE",
+   "category": "음악"
+  },
+  {
+   "id": "UCs-QBT4qkj_YiQw1ZntDO3g",
+   "name": "LE SSERAFIM",
+   "category": "음악"
+  },
+  {
+   "id": "UCMki_UkHb4qSc0qyEcOHHJw",
+   "name": "NewJeans",
+   "category": "음악"
+  },
+  {
+   "id": "UC9rMiEjNaCSsebs31MRDCRA",
+   "name": "Stray Kids",
+   "category": "음악"
+  },
+  {
+   "id": "UCfkXDY7vwkcJ8ddFGz8KusA",
+   "name": "SEVENTEEN",
+   "category": "음악"
+  },
+  {
+   "id": "UCzgxx_DM2Dcb9Y1spb9mUJA",
+   "name": "TWICE",
+   "category": "음악"
+  },
+  {
+   "id": "UCritGVo7pLJLUS8wEu32vow",
+   "name": "i-dle (아이들)",
+   "category": "음악"
+  },
+  {
+   "id": "UCtiObj3CsEAdNU6ZPWDsddQ",
+   "name": "TOMORROW X TOGETHER OFFICIAL",
+   "category": "음악"
+  },
+  {
+   "id": "UCArLZtok93cO5R9RI4_Y5Jw",
+   "name": "ENHYPEN",
+   "category": "음악"
+  },
+  {
+   "id": "UCdVD0MsYecQaIE5Ru-pOIQQ",
+   "name": "RIIZE",
+   "category": "음악"
+  },
+  {
+   "id": "UCqwUnggBBct-AY2lAdI88jQ",
+   "name": "BABYMONSTER",
+   "category": "음악"
+  },
+  {
+   "id": "UCA61H4fWOMHikLcUFKyQUog",
+   "name": "KATSEYE",
+   "category": "음악"
+  },
+  {
+   "id": "UCZMYvSPulDSUdx7bdtTFdrg",
+   "name": "CORTIS",
+   "category": "음악"
+  },
+  {
+   "id": "UCl23-Cci_SMqyGXE1T_LYUg",
+   "name": "성시경 SUNG SI KYUNG",
+   "category": "음악"
+  },
+  {
+   "id": "UCgD0APk2x9uBlLM0UsmhQjw",
+   "name": "QWER",
+   "category": "음악"
+  },
+  {
+   "id": "UCEpFoWeCMCo5z3EvWaz6hQQ",
+   "name": "ILLIT",
+   "category": "음악"
+  },
+  {
+   "id": "UCDhM2k2Cua-JdobAh5moMFg",
+   "name": "ITZY",
+   "category": "음악"
+  },
+  {
+   "id": "UCnUAyD4t2LkvW68YrDh7fDg",
+   "name": "NMIXX",
+   "category": "음악"
+  },
+  {
+   "id": "UC3dJKwKxhR1Boz56EsI5PYQ",
+   "name": "이영지",
+   "category": "음악"
+  },
+  {
+   "id": "UC3IZKseVpdzPSBaWxBxundA",
+   "name": "HYBE LABELS",
+   "category": "음악"
+  },
+  {
+   "id": "UCEf_Bc-KVd7onSeifS3py9g",
+   "name": "SMTOWN",
+   "category": "음악"
+  },
+  {
+   "id": "UCaO6TYtlC8U5ttz62hTrZgg",
+   "name": "JYP Entertainment",
+   "category": "음악"
+  },
+  {
+   "id": "UCQi67q4kGdmnJaRzX81uK5g",
+   "name": "YG ENTERTAINMENT",
+   "category": "음악"
+  },
+  {
+   "id": "UCbD8EppRX3ZwJSou-TVo90A",
+   "name": "Mnet K-POP",
+   "category": "음악"
+  },
+  {
+   "id": "UCweOkPb1wVVH0Q0Tlj4a5Pw",
+   "name": "1theK (원더케이)",
+   "category": "음악"
+  },
+  {
+   "id": "UCEIi7zFR_wE23jFncVtd6-A",
+   "name": "STUDIO CHOOM [스튜디오 춤]",
+   "category": "음악"
+  },
+  {
+   "id": "UCtCiO5t2voB14CmZKTkIzPQ",
+   "name": "딩고 뮤직 / dingo music",
+   "category": "음악"
+  },
+  {
+   "id": "UCS_hnpJLQTvBkqALgapi_4g",
+   "name": "SBSKPOP X INKIGAYO",
+   "category": "음악"
+  },
+  {
+   "id": "UCe52oeb7Xv_KaJsEzcKXJJg",
+   "name": "MBCkpop",
+   "category": "음악"
+  },
+  {
+   "id": "UC5BMQOsAB8hKUyHu9KI6yig",
+   "name": "KBS WORLD TV",
+   "category": "음악"
+  },
+  {
+   "id": "UCYDmx2Sfpnaxg488yBpZIGg",
+   "name": "STARSHIP",
+   "category": "음악"
+  },
+  {
+   "id": "UC_pwIXKXNm5KGhdEVzmY60A",
+   "name": "STONE MUSIC",
+   "category": "음악"
+  },
+  {
+   "id": "UC3WZlO2Zl8NE1yIUgtwUtQw",
+   "name": "임영웅",
+   "category": "음악"
+  },
+  {
+   "id": "UCzw-C7fNfs018R1FzIKnlaA",
+   "name": "BIGBANG",
+   "category": "음악"
+  },
+  {
+   "id": "UCeU5qTuBiqTU5z-hyL6WITQ",
+   "name": "OfficialGDRAGON",
+   "category": "음악"
+  },
+  {
+   "id": "UCvEEeBssb4XxIfWWIB8IjMw",
+   "name": "KISS OF LIFE",
+   "category": "음악"
+  },
+  {
+   "id": "UCSAp0Yl9S0Zq5uDqE6im_XQ",
+   "name": "ZEROBASEONE",
+   "category": "음악"
+  },
+  {
+   "id": "UChhKBlh_wvspTh5n4mL0b5g",
+   "name": "BOYNEXTDOOR",
+   "category": "음악"
+  },
+  {
+   "id": "UC8C6QOPDVYwmuaSBZksefdg",
+   "name": "TWS",
+   "category": "음악"
+  },
+  {
+   "id": "UC2e4Ukj5Pfr7cb3KpJAFBdQ",
+   "name": "ATEEZ",
+   "category": "음악"
+  },
+  {
+   "id": "UCDmmbxGg8g-EBkC_ku6vybg",
+   "name": "젠지 이스포츠 Gen.G Esports",
+   "category": "게임·스포츠"
+  }
+ ],
+ "global": [
+  {
+   "id": "UCX6OQ3DkcsbYNE6H8uQQuVA",
+   "name": "미스터 비스트",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCUaT_39o1x6qWjz7K2pWcgw",
+   "name": "Beast Reacts",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCIPPMRA040LQr5QPyJEbmXA",
+   "name": "MrBeast Gaming",
+   "category": "게임"
+  },
+  {
+   "id": "UC4-79UOlP48-QNGgCko5p2g",
+   "name": "MrBeast 2",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCAiLfjNXkNv24uhpzUgPa6A",
+   "name": "Beast Philanthropy",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UC-lHJZR3Gqxm24_Vd_AJ5Yw",
+   "name": "PewDiePie",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCWsDFcIhY2DBi3GB5uykGXA",
+   "name": "IShowSpeed",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCY1kMZp36IQSyNx_9h4mpCg",
+   "name": "Mark Rober",
+   "category": "과학·실험"
+  },
+  {
+   "id": "UCbp9MyKCTEww4CxEzc_Tp0Q",
+   "name": "Stokes Twins",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCq8DICunczvLuJJq414110A",
+   "name": "Zach King",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UC5gxP-2QqIh_09djvlm9Xcg",
+   "name": "Alan's Universe",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UClFN9LShD_Pv0wnSeUKbUZw",
+   "name": "That Little Puff",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCyps-v4WNjWDnYRKmZ4BUGw",
+   "name": "Airrack",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCnmGIkw-KdI0W5siakKPKog",
+   "name": "Ryan Trahan",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UC56D-IHcUvLVFTX_8NpQMXg",
+   "name": "Brent Rivera",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCwVg9btOceLQuNCdoQk9CXg",
+   "name": "Ben Azelart",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCMyOj6fhvKFMjxUCp3b_3gA",
+   "name": "Nick DiGiovanni • 닉 디지오바니",
+   "category": "음식"
+  },
+  {
+   "id": "UCiciOsypkXcqSFqSPd-NRVA",
+   "name": "Kallmekris",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCP0_k4INXrwPS6HhIyYqsTg",
+   "name": "Steven He",
+   "category": "코미디"
+  },
+  {
+   "id": "UCRijo3ddMTht_IHyNSNXpNQ",
+   "name": "Dude Perfect",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCDogdKl7t7NHzQ95aEwkdMw",
+   "name": "Sidemen",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCGmnsW623G1r-Chmo5RB4Yw",
+   "name": "KSI",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCG8rbF3g2AMX70yOd8vqIZg",
+   "name": "Logan Paul",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCcgVECVN4OKV6DH1jLkqmcA",
+   "name": "Jake Paul",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCxOzbkk0bdVl6-tH1Fcajfg",
+   "name": "Beta Squad",
+   "category": "크리에이터"
+  },
+  {
+   "id": "UCTkXRDQl0luXxVQrRQvWS6w",
+   "name": "Dream",
+   "category": "게임"
+  },
+  {
+   "id": "UCfw6CRDOg5xQsB-2QNC_KUA",
+   "name": "Sketch",
+   "category": "코미디"
+  },
+  {
+   "id": "UCo8bcnLyZH8tBIH9V1mLgqQ",
+   "name": "TheOdd1sOut",
+   "category": "애니메이션"
+  },
+  {
+   "id": "UCGwu0nbY2wSkW8N-cghnLpA",
+   "name": "JaidenAnimations",
+   "category": "애니메이션"
+  },
+  {
+   "id": "UCBdw4dLCLLHmTgAOnW4V0hQ",
+   "name": "The Rock",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCMiJRAwDNSNzuYeN2uWa0pA",
+   "name": "Mrwhosetheboss",
+   "category": "테크"
+  },
+  {
+   "id": "UCBJycsmduvYEL83R_U4JriQ",
+   "name": "Marques Brownlee",
+   "category": "테크"
+  },
+  {
+   "id": "UCXuqSBlHAE6Xw-yeJA0Tunw",
+   "name": "Linus Tech Tips",
+   "category": "테크"
+  },
+  {
+   "id": "UCsTcErHg8oDvUnTzoqsYeNw",
+   "name": "Unbox Therapy",
+   "category": "테크"
+  },
+  {
+   "id": "UCvCfpQXRXdJdL07pzTIA6Cw",
+   "name": "Kai Cenat Live",
+   "category": "게임"
+  },
+  {
+   "id": "UCJbYdyufHR-cxOuY96KIoqA",
+   "name": "AMP",
+   "category": "게임"
+  },
+  {
+   "id": "UCjiXtODGCCulmhwypZAWSag",
+   "name": "Jynxzi",
+   "category": "게임"
+  },
+  {
+   "id": "UC63anZxfVGHUEmfBAf5w7pw",
+   "name": "CaseOh",
+   "category": "게임"
+  },
+  {
+   "id": "UCzYfz8uibvnB7Yc1LjePi4g",
+   "name": "Aphmau",
+   "category": "게임"
+  },
+  {
+   "id": "UCke6I9N4KfC968-yRcd5YRg",
+   "name": "SSundee",
+   "category": "게임"
+  },
+  {
+   "id": "UCwIWAbIeu0xI0ReKWOcw3eg",
+   "name": "Unspeakable",
+   "category": "게임"
+  },
+  {
+   "id": "UC70Dib4MvFfT1tU6MqeyHpQ",
+   "name": "Preston",
+   "category": "게임"
+  },
+  {
+   "id": "UCSf0s2ogUVYpJPuzW1zpAOg",
+   "name": "LankyBox",
+   "category": "게임"
+  },
+  {
+   "id": "UCelMeixAOTs2OQAAi9wU8-g",
+   "name": "CookieSwirlC",
+   "category": "키즈"
+  },
+  {
+   "id": "UCwaNuezahYT3BOjfXsne2mg",
+   "name": "Chad Wild Clay",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCbCmjCuTUZos6Inko4u57UQ",
+   "name": "Cocomelon - Nursery Rhymes",
+   "category": "키즈"
+  },
+  {
+   "id": "UCk8GzjMOrta8yxDcKfylJYw",
+   "name": "✿ Kids Diana Show",
+   "category": "키즈"
+  },
+  {
+   "id": "UCvlE5gTbOvjiolFlEm-c_Ow",
+   "name": "Vlad and Niki",
+   "category": "키즈"
+  },
+  {
+   "id": "UCgFXm4TI8htWmCyJ6cVPG_A",
+   "name": "Toys and Colors",
+   "category": "키즈"
+  },
+  {
+   "id": "UCBnZ16ahKA2DZ_T5W0FPUXg",
+   "name": "ChuChu TV Nursery Rhymes & Kids Songs",
+   "category": "키즈"
+  },
+  {
+   "id": "UC4NALVCmcmL5ntpV0thoH6w",
+   "name": "LooLoo Kids - Nursery Rhymes and Children's Songs",
+   "category": "키즈"
+  },
+  {
+   "id": "UC5PYHgAzJ1wLEidB58SK6Xw",
+   "name": "Blippi - Educational Videos for Kids",
+   "category": "키즈"
+  },
+  {
+   "id": "UChGJGhZ9SOOHvBB0Y4DOO_w",
+   "name": "Ryan's World",
+   "category": "키즈"
+  },
+  {
+   "id": "UCpYye8D5fFMUPf9nSfgd4bA",
+   "name": "BabyBus - Preschool Songs & Learning Cartoons",
+   "category": "키즈"
+  },
+  {
+   "id": "UCLsooMJoIpl_7ux2jvdPB-Q",
+   "name": "Super Simple Songs - Kids Songs",
+   "category": "키즈"
+  },
+  {
+   "id": "UCl_P0sCqxOdQpMwuajdXkRg",
+   "name": "Diana and Roma EN",
+   "category": "키즈"
+  },
+  {
+   "id": "UCcdwLMPsaU2ezNSJU1nFoBQ",
+   "name": "Baby Shark - Pinkfong Kids’ Songs & Stories",
+   "category": "키즈"
+  },
+  {
+   "id": "UC-cY4X2sLECUhishGNiyofQ",
+   "name": "Bebefinn - Nursery Rhymes & Kids Songs",
+   "category": "키즈"
+  },
+  {
+   "id": "UCu59yAFE8fM0sVNTipR4edw",
+   "name": "Masha and The Bear",
+   "category": "키즈"
+  },
+  {
+   "id": "UCkAGrHCLFmlK3H2kd6isipg",
+   "name": "Mr Bean",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCAOtE1V7Ots4DjM8JLlrYgg",
+   "name": "Peppa Pig - Official Channel",
+   "category": "키즈"
+  },
+  {
+   "id": "UCJplp5SjeGSdVdwsfb9Q7lQ",
+   "name": "Like Nastya",
+   "category": "키즈"
+  },
+  {
+   "id": "UCq-Fj5jknLsUf-MWSy4_brA",
+   "name": "T-Series",
+   "category": "인도·음악"
+  },
+  {
+   "id": "UCpEhnqL0y41EpW2TvWAHD7Q",
+   "name": "SET India",
+   "category": "인도·TV"
+  },
+  {
+   "id": "UCFFbwnve3yF62-tVXkTyHqg",
+   "name": "Zee Music Company",
+   "category": "인도·음악"
+  },
+  {
+   "id": "UC6-F5tO8uklgE9Zy8IvbdFw",
+   "name": "Sony SAB",
+   "category": "인도·TV"
+  },
+  {
+   "id": "UC55IWqFLDH1Xp7iu1_xknRA",
+   "name": "Colors TV",
+   "category": "인도·TV"
+  },
+  {
+   "id": "UC-LPIU24bQXVljUXivKEeRQ",
+   "name": "StarPlus",
+   "category": "인도·TV"
+  },
+  {
+   "id": "UCyoXW-Dse7fURq30EWl_CUA",
+   "name": "Goldmines",
+   "category": "인도·영화"
+  },
+  {
+   "id": "UCJrDMFOdv1I2k8n9oK_V21w",
+   "name": "Tips Official",
+   "category": "인도·음악"
+  },
+  {
+   "id": "UCppHT7SZKKvar4Oc9J4oljQ",
+   "name": "Zee TV",
+   "category": "인도·TV"
+  },
+  {
+   "id": "UCRWFSbif-RFENbBrSiez1DA",
+   "name": "ABP NEWS",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCt4t-jeY85JegMlZ-E5UWtA",
+   "name": "Aaj Tak",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCttspZesZIDEwwpVIgoZtWQ",
+   "name": "IndiaTV",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCqECaJ8Gagnn7YCbPEzWH6g",
+   "name": "Taylor Swift",
+   "category": "음악"
+  },
+  {
+   "id": "UC9CoOnJkIBMdeijd9qYoT_g",
+   "name": "Ariana Grande",
+   "category": "음악"
+  },
+  {
+   "id": "UCiGm_E4ZwYSHV3bcW1pnSeQ",
+   "name": "Billie Eilish",
+   "category": "음악"
+  },
+  {
+   "id": "UC0WP5P-ufpRfjbNrmOWwLBQ",
+   "name": "The Weeknd",
+   "category": "음악"
+  },
+  {
+   "id": "UCmBA_wu8xGg1OfOkfW13Q0Q",
+   "name": "Bad Bunny",
+   "category": "음악"
+  },
+  {
+   "id": "UCYLNGLIzMhRTi6ZOLjAPSmw",
+   "name": "Shakira",
+   "category": "음악"
+  },
+  {
+   "id": "UC-J-KZfRV8c13fOCkhXdLiQ",
+   "name": "Dua Lipa",
+   "category": "음악"
+  },
+  {
+   "id": "UCPKWE1H6xhxwPlqUlKgHb_w",
+   "name": "Sabrina Carpenter",
+   "category": "음악"
+  },
+  {
+   "id": "UCNL1ZadSjHpjm4q9j2sVtOA",
+   "name": "Lady Gaga",
+   "category": "음악"
+  },
+  {
+   "id": "UC0C-w0YjGpqDXGB8IHb662A",
+   "name": "Ed Sheeran",
+   "category": "음악"
+  },
+  {
+   "id": "UCfM3zsQsOnfWNUppiycmBuw",
+   "name": "EminemMusic",
+   "category": "음악"
+  },
+  {
+   "id": "UC3lBXcrKFnFAFkfVk5WuKcQ",
+   "name": "Kendrick Lamar",
+   "category": "음악"
+  },
+  {
+   "id": "UCByOQJjav0CUDwxCk-jVNRQ",
+   "name": "Drake",
+   "category": "음악"
+  },
+  {
+   "id": "UCcgqSM4YEo5vVQpqwN-MaNw",
+   "name": "Rihanna",
+   "category": "음악"
+  },
+  {
+   "id": "UCuHzBCaKmtaLcRAOoazhCPA",
+   "name": "Beyoncé",
+   "category": "음악"
+  },
+  {
+   "id": "UCoUM-UJ7rirJYP8CQ0EIaHA",
+   "name": "Bruno Mars",
+   "category": "음악"
+  },
+  {
+   "id": "UCYvmuw-JtVrTZQ-7Y4kd63Q",
+   "name": "Katy Perry",
+   "category": "음악"
+  },
+  {
+   "id": "UCIwFjwMjI0y7PDBVEO9-bkQ",
+   "name": "Justin Bieber",
+   "category": "음악"
+  },
+  {
+   "id": "UCPNxhDvTcytIdvwXWAm43cA",
+   "name": "Selena Gomez",
+   "category": "음악"
+  },
+  {
+   "id": "UCeLHszkByNZtPKcaVXOCOQQ",
+   "name": "Post Malone",
+   "category": "음악"
+  },
+  {
+   "id": "UCtxdfwb9wfkoGocVUAJ-Bmg",
+   "name": "Travis Scott",
+   "category": "음악"
+  },
+  {
+   "id": "UCDPM_n1atn2ijUwHd0NNRQw",
+   "name": "Coldplay",
+   "category": "음악"
+  },
+  {
+   "id": "UCBVjMGOIkavEAhyqpxJ73Dw",
+   "name": "Maroon 5",
+   "category": "음악"
+  },
+  {
+   "id": "UCT9zcQNlyht7fRlcjmflRSA",
+   "name": "ImagineDragons",
+   "category": "음악"
+  },
+  {
+   "id": "UCiMhD4jzUqG-IgPzUmmytRQ",
+   "name": "Queen Official",
+   "category": "음악"
+  },
+  {
+   "id": "UC5OrDvL9DscpcAstz7JnQGA",
+   "name": "Michael Jackson",
+   "category": "음악"
+  },
+  {
+   "id": "UCWJ2lWNubArHWmf3FIHbfcQ",
+   "name": "NBA",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCDVYQ4Zhbm3S2dlz7P1GBDg",
+   "name": "NFL",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCpcTrCXblq78GZrTUTLWeBw",
+   "name": "FIFA",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCB_qr75-ydFVKSF9Dmo6izg",
+   "name": "FORMULA 1",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCvgfXK4nTYKudb0rFR6noLA",
+   "name": "UFC",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCJ5v_MCY6GNUBTO8-D3XoAg",
+   "name": "WWE",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCoLrcjPV5PbUrUyXq5mjc_A",
+   "name": "MLB",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCiWLfSweyRNmLpgEHekhoAg",
+   "name": "ESPN",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCqQo7ewe87aYAe7ub5UqXMw",
+   "name": "House of Highlights",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCG5qGWdu8nIRZqJ_GgDwQ-w",
+   "name": "Premier League",
+   "category": "스포츠"
+  },
+  {
+   "id": "UCWOA1ZGywLbqmigxE4Qlvuw",
+   "name": "Netflix",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCvC4D8onUfXzvjTOM-dBfEA",
+   "name": "Marvel Entertainment",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCz97F7dMxBNOfGYu3rx8aCw",
+   "name": "Sony Pictures Entertainment",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCjmJDM5pRKbUlVIzDYYWb6g",
+   "name": "Warner Bros.",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UC_IRYSp4auq7hKLvziWVH6w",
+   "name": "Pixar",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCq0OueAsdxH6b8nyAspwViw",
+   "name": "Universal Pictures",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UC8-Th83bH_thdKZDJCrn88g",
+   "name": "The Tonight Show Starring Jimmy Fallon",
+   "category": "코미디"
+  },
+  {
+   "id": "UCa6vGFO9ty8v5KZJXQxdhaw",
+   "name": "Jimmy Kimmel Live",
+   "category": "코미디"
+  },
+  {
+   "id": "UCqFzWxSCi39LnW1JKFR3efg",
+   "name": "Saturday Night Live",
+   "category": "코미디"
+  },
+  {
+   "id": "UCwWhs_6x42TyRM4Wstoq8HA",
+   "name": "The Daily Show",
+   "category": "코미디"
+  },
+  {
+   "id": "UC4PziMH5MvvsmqM0VCZTy-g",
+   "name": "The Graham Norton Show",
+   "category": "코미디"
+  },
+  {
+   "id": "UC3XTzVzaHQEd30rQbuvCtTQ",
+   "name": "LastWeekTonight",
+   "category": "코미디"
+  },
+  {
+   "id": "UCVTyTA7-g9nopHeHbeuvpRA",
+   "name": "Late Night with Seth Meyers",
+   "category": "코미디"
+  },
+  {
+   "id": "UCJ0uqCI0Vqr2Rrt1HseGirg",
+   "name": "The Late Late Show with James Corden",
+   "category": "코미디"
+  },
+  {
+   "id": "UC8bTQzxgvKkXDAaWkeuUlkg",
+   "name": "Trevor Noah",
+   "category": "코미디"
+  },
+  {
+   "id": "UC2pmfLm7iq6Ov1UwYrWYkZA",
+   "name": "Vevo",
+   "category": "음악"
+  },
+  {
+   "id": "UCaWd5_7JhbQBe4dknZhsHJg",
+   "name": "WatchMojo.com",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UC16niRr50-MSBwiO3YDb3RA",
+   "name": "BBC News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCupvZG-5ko_eiXAupbDfxWw",
+   "name": "CNN",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCNye-wNBqNL5ZzHSJj3l8Bg",
+   "name": "Al Jazeera English",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCknLrEdhRCp1aegoMqRaCZg",
+   "name": "DW News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCoMdktPbSTixAyNGwb-UYkQ",
+   "name": "Sky News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UChqUTb7kYRX8-EiaN3XFrSQ",
+   "name": "Reuters",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCIALMKvObZNtJ6AmdCLP7Lg",
+   "name": "Bloomberg Television",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCvJJ_dzjViJCoLf5uKUTwoA",
+   "name": "CNBC",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCXIJgqnII2ZOINSWNOGFThA",
+   "name": "Fox News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCBi2mrWuNuyYy4gbM6fU18Q",
+   "name": "ABC News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCeY0bbntWzzVIaj2z3QigXg",
+   "name": "NBC News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UC8p1vwvWtl6T73JiExfWs1g",
+   "name": "CBS News",
+   "category": "뉴스"
+  },
+  {
+   "id": "UCLXo7UDZvByw2ixzpQCufnA",
+   "name": "Vox",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCmGSJVG3mCRXVOP4yZrU1Dw",
+   "name": "Johnny Harris",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCHnyfMqiRRG1u-2MsSQLbXA",
+   "name": "Veritasium",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCsXVk37bltHxD1rDPwtNM8Q",
+   "name": "Kurzgesagt – In a Nutshell",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCAuUUnT6oDeKwE6v1NGQxug",
+   "name": "TED",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCsooa4yRKGN_zEE8iknghZA",
+   "name": "TED-Ed",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UC6nSFpj9HTCZ5t-N3Rm3-HA",
+   "name": "Vsauce",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCZYTClx2T1of7BRZ86-8fow",
+   "name": "SciShow",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCoxcjq-8xIDTYp3uz647V5A",
+   "name": "Numberphile",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCYO_jab_esuFRV4b17AJtAw",
+   "name": "3Blue1Brown",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UC4a-Gbdw7vOaccHmFo40b9g",
+   "name": "Khan Academy",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCFhXFikryT4aFcLkLw2LBLA",
+   "name": "NileRed",
+   "category": "과학·실험"
+  },
+  {
+   "id": "UCJ0-OtVpF0wOKEqT2Z1HEtA",
+   "name": "ElectroBOOM",
+   "category": "과학·실험"
+  },
+  {
+   "id": "UCtHaxi4GTYDpJgMSGy7AeSw",
+   "name": "Michael Reeves",
+   "category": "과학·실험"
+  },
+  {
+   "id": "UCjgpFI5dU-D1-kh9H1muoxQ",
+   "name": "Hacksmith Industries",
+   "category": "과학·실험"
+  },
+  {
+   "id": "UCEIwxahdLz7bap-VDs9h35A",
+   "name": "Steve Mould",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCE_M8A5yxnLfW0KghEeajjw",
+   "name": "Apple",
+   "category": "테크"
+  },
+  {
+   "id": "UCWwgaK7x0_FR1goeSRazfsQ",
+   "name": "Samsung",
+   "category": "테크"
+  },
+  {
+   "id": "UC-2Y8dQb0S6DtpxNgAKoJKA",
+   "name": "PlayStation",
+   "category": "게임"
+  },
+  {
+   "id": "UCjBp_7RuDBUYbd1LegWEJ8g",
+   "name": "XBOX",
+   "category": "게임"
+  },
+  {
+   "id": "UClG8odDC8TS6Zpqk9CGVQiQ",
+   "name": "Fortnite",
+   "category": "게임"
+  },
+  {
+   "id": "UC1sELGmy5jp5fQUugmuYlXQ",
+   "name": "Minecraft",
+   "category": "게임"
+  },
+  {
+   "id": "UCIEv3lZ_tNXHzL3ox-_uUGQ",
+   "name": "Gordon Ramsay",
+   "category": "음식"
+  },
+  {
+   "id": "UChBEbMKI1eCcejTtmI32UEw",
+   "name": "Joshua Weissman",
+   "category": "음식"
+  },
+  {
+   "id": "UCpSgg_ECBj25s9moCDfSTsA",
+   "name": "Jamie Oliver",
+   "category": "음식"
+  },
+  {
+   "id": "UCJFp8uSYCjXOMnkUyb3CQ3Q",
+   "name": "Tasty",
+   "category": "음식"
+  },
+  {
+   "id": "UC295-Dw_tDNtZXFeAPAW6Aw",
+   "name": "5-Minute Crafts",
+   "category": "DIY"
+  },
+  {
+   "id": "UC4rlAVgAK0SGk-yTfe48Qpw",
+   "name": "BRIGHT SIDE",
+   "category": "교양·과학"
+  },
+  {
+   "id": "UCpko_-a4wgz2u_DgDgd9fqA",
+   "name": "BuzzFeedVideo",
+   "category": "엔터테인먼트"
+  },
+  {
+   "id": "UCfdNM3NAhaBOXCafH7krzrA",
+   "name": "The Infographics Show",
+   "category": "교양·과학"
+  }
+ ]
+}
