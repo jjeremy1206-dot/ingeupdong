@@ -1,4 +1,4 @@
-# 인급동 (Ingeupdong) v0.5.0
+# 인급동 (Ingeupdong) v0.6.0
 
 유튜브 인기 급상승(인급동) 영상을 **국내 | 국외**, **주간 | 월간 | 일간**, **전체 | 일반 영상 | 쇼츠**, **카테고리**로 나눠
 **급상승순(직전 기준 관측 대비 시간당 조회수 증가량)** 또는 **조회수순**으로 보여 주는 안드로이드 앱입니다.
@@ -7,14 +7,23 @@
 - 패키지명: `com.ingeupdong.android`
 - 앱 표시 이름: `인급동`
 - `minSdk` 26 / `compileSdk`·`targetSdk` 36
-- `versionCode` 5 / `versionName` `0.5.0`
-- 배포 파일: `downloads/ingeupdong-v0.5.0.apk` / `downloads/ingeupdong-v0.5.0.aab` (업로드 키 `/workspace/.keys/ingeupdong-upload.jks` 로 서명한 정식 릴리스 빌드)
+- `versionCode` 6 / `versionName` `0.6.0`
+- 배포 파일 (GitHub Release **`v0.6.0`** 자산, 둘 다 업로드 키 `CN=Ingeupdong` 서명):
+  - [`ingeupdong-v0.6.0.apk`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.0/ingeupdong-v0.6.0.apk) — 직접 설치용 (로컬 사본 `downloads/ingeupdong-v0.6.0.apk`)
+  - [`ingeupdong-v0.6.0.aab`](https://github.com/jjeremy1206-dot/ingeupdong/releases/download/v0.6.0/ingeupdong-v0.6.0.aab) — Play Console 업로드용 (로컬 사본 `downloads/ingeupdong-v0.6.0.aab`)
+  - Release 페이지: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.0
 - 개인정보처리방침: https://jjeremy1206-dot.github.io/ingeupdong/privacy.html (`public/privacy.html` → `gh-pages` 루트)
 - 광고: 화면 최하단 Google AdMob 띠 배너(`play-services-ads 23.6.0`) — 실 ID 전까지는 Google 공식 테스트 ID
-- 스토어 등록 자료: `store/store-listing-ko.md`, `store/icon-512.png`, `store/feature-graphic-1024x500.png`
+- 스토어 등록 자료: `store/store-listing-ko.md`, `store/icon-512.png`, `store/feature-graphic-1024x500.png`, `store/screenshots/` 6장
 
-## 기능 (v0.5.0)
+## 기능 (v0.6.0)
 
+- **오래된 데이터 안내 배너(v0.6.0)**: 화면에 표시 중인 문서의 `updatedAt`(ISO-8601 UTC)이 기기 현재 시각보다 **12시간 이상** 오래됐으면 목록 맨 위에 얇은 안내 배너를 표시합니다:
+  `데이터 갱신이 늦어지고 있어요 · 마지막 갱신 {M월 d일 HH:mm}` (Asia/Seoul 24시간제, 예: `12월 20일 21:00`). **12시간 미만**이면 아무것도 표시하지 않습니다.
+  원격 피드를 표시할 때뿐 아니라 **내장 데이터(`assets/rankings.json`)만 표시 중일 때도 같은 규칙**을 적용합니다(현재 표시 중인 `document.updatedAt` 기준).
+  배너는 눌러도 아무 동작이 없고(클릭 처리 없음), 헤더의 새로고침 버튼은 기존 위치 그대로입니다. `updatedAt` 누락·파싱 실패·미래 시각이면 배너를 표시하지 않습니다.
+  구현: `util/StaleData.kt`(`isDataStale`·`staleDataBannerText`·`formatLastUpdatedNoticeKr`), `ui/InguepDongApp.kt` 의 `InguepDongScreen` → `StaleDataBanner`.
+  화면 본체를 `InguepDongScreen(state, ...)` 로 분리해 ViewModel 없이도 같은 화면을 렌더할 수 있게 했고, 스토어 스크린샷 캡처에서는 `showAd = false` 로 하단 AdMob 배너 영역을 그리지 않습니다.
 - **순위 변동 표시(v0.5.0)**: 수집기가 새 순위를 만들기 전에 기존 `public/rankings.json`의 **지역 × 기간 × 형식(일반/쇼츠)**별 직전 순위표를 읽어 각 항목에
   `rank`, `previousRank`(직전 같은 지역·기간·형식 목록 순위, 없으면 null), `rankDelta`(`previousRank - rank`, 없으면 null), `isNewEntry`(직전 목록에 없으면 true)를 기록합니다.
   파일이 없거나 깨졌으면 변동 없이 `previousRank=null, rankDelta=null, isNewEntry=true`로 진행하며, 수집 간격이 짧아도 순위 변동은 직전 수집본 기준으로 그대로 기록합니다.
@@ -86,7 +95,7 @@ ingeupdong-android/
 │   │   ├── notifications/ (NewTopLogic, NewTopStore, NewTopNotifier, NewTopCheckWorker=6시간 WorkManager, NotificationTarget,
 │   │   │                   InterestCategoryLogic, InterestCategoryStore, InterestCategoryNotifier=관심 카테고리 알림)
 │   │   ├── ui/ (AppViewModel, InguepDongApp, components/RankingCard, components/AdBanner, theme/Theme)
-│   │   └── util/ (Formatters, YoutubeLinks, Links=개인정보처리방침 URL)
+│   │   └── util/ (Formatters, StaleData=오래된 데이터 배너 판정·문구, YoutubeLinks, Links=개인정보처리방침 URL)
 │   └── res/ (아이콘·테마·문자열, ic_stat_new_top.xml=알림 아이콘)
 ├── collector/
 │   ├── fetch_rankings.py                  # 실제 유튜브 데이터 수집 스크립트 (history.json 기준 관측으로 viewsPerHour 계산)
@@ -99,8 +108,10 @@ ingeupdong-android/
 ├── public/rankings.json                   # 원격 피드(GitHub Pages) 배포용 사본
 ├── public/privacy.html                    # 한국어 개인정보처리방침 (gh-pages 루트로 배포)
 ├── store/                                 # Play 스토어 등록 자료 (store-listing-ko.md, icon-512.png, feature-graphic-1024x500.png, make_store_graphics.py)
+│   └── screenshots/                       # 폰 스크린샷 6장 (01-domestic-daily.png ~ 06-info-dialog.png, 1080×1920)
 ├── design/make_icon.py                    # 앱 아이콘 생성 스크립트 + icon_preview.png
-└── app/src/test/...                       # Android 단위 테스트 49개 (debug·release 변형 각각)
+├── app/src/test/...                       # Android 단위 테스트 54개 (debug·release 변형 각각)
+└── app/src/screenshotTest/...             # 스토어 스크린샷 JVM 렌더 테스트 (StoreScreenshotsTest, -PscreenshotTests 로만 포함)
 ```
 
 ## 데이터 수집
@@ -242,23 +253,51 @@ export JAVA_HOME=/workspace/.toolchain/jdk17
 export ANDROID_HOME=/workspace/.toolchain/sdk
 cd /workspace/ingeupdong-android
 
-# 단위 테스트 (debug·release 변형 각 32개)
+# 단위 테스트 (debug·release 변형 각 54개)
 ./gradlew --no-daemon test
 
 # 릴리스 서명 빌드 (local.properties 에 RELEASE_STORE_FILE/PASSWORD/KEY_ALIAS/KEY_PASSWORD 가 있으면 release 서명)
 ./gradlew --no-daemon bundleRelease assembleRelease
-cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.5.0.aab
-cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.5.0.apk
+cp app/build/outputs/bundle/release/app-release.aab /workspace/downloads/ingeupdong-v0.6.0.aab
+cp app/build/outputs/apk/release/app-release.apk        /workspace/downloads/ingeupdong-v0.6.0.apk
 
-# 서명 검증
-$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.5.0.apk
-$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.5.0.aab
+# 서명 검증 (APK: apksigner, AAB: jarsigner/keytool — 둘 다 CN=Ingeupdong, SHA-256 3A:F5:33:5C:…:56:D9)
+$ANDROID_HOME/build-tools/36.0.0/apksigner verify --verbose --print-certs /workspace/downloads/ingeupdong-v0.6.0.apk
+$JAVA_HOME/bin/jarsigner -verify -verbose -certs /workspace/downloads/ingeupdong-v0.6.0.aab
+
+# 스토어 스크린샷 재생성 (JVM 렌더, 에뮬레이터 불필요 → store/screenshots/*.png)
+./gradlew --no-daemon testDebugUnitTest --tests "com.ingeupdong.android.screenshots.StoreScreenshotsTest" -PscreenshotTests
 ```
+
+- **GitHub Release `v0.6.0`**: https://github.com/jjeremy1206-dot/ingeupdong/releases/tag/v0.6.0 — 자산 `ingeupdong-v0.6.0.apk` + `ingeupdong-v0.6.0.aab` 둘 다 업로드(비인증 다운로드 링크 HTTP 200 확인). `v0.5.0` 이전 릴리스는 APK만 있습니다.
+- **릴리스 검증(v0.6.0)**: `versionCode 6`(> 5) · `versionName 0.6.0` · `compileSdk`·`targetSdk` 36 · APK(v2 서명)와 AAB 서명 인증서 CN `Ingeupdong` / SHA-256 `3af5335cd4e22f76cd03475f6f47a76489714caac87e93cafbc96ab7f70356d9` 동일 · 내부 `lib/*/libandroidx.graphics.path.so` 4개(arm64-v8a·armeabi-v7a·x86·x86_64)는 ELF `PT_LOAD` `p_align=0x4000`(16KB)이고 APK에서 `zipalign -c -P 16 -v 4` 통과(16KB 페이지 정렬 경고 없음) · AAB/APK 내장 `assets/rankings.json` = `public/rankings.json`.
 
 - **릴리스 업로드 키**(저장소 밖, git 제외): `/workspace/.keys/ingeupdong-upload.jks` / 비밀번호 `/workspace/.keys/ingeupdong-upload.txt`
   (alias `ingeupdong-upload`, RSA 2048, 유효기간 30년(10950일), SHA-256 `3A:F5:33:5C:…:56:D9`). `local.properties` 에 연결되어 있고 `.gitignore` 로 제외됩니다.
-- Android 단위 테스트 49개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
+- Android 단위 테스트 54개(변형별): `FormattersTest`, `YoutubeLinksTest`, `AppLinksTest`(개인정보처리방침 URL), `AdsConfigTest`(AdMob ID 형식·테스트 모드), `StaleDataBannerTest`(오래된 데이터 배너: 11h59m·11h59m59s 미표시, 정확히 12h00m 이상 표시, 누락(null·빈 값)·파싱 실패·미래 시각 미표시, `M월 d일 HH:mm` KST 24시간제 포맷·연도 경계·오프셋 입력), `RankingDataTest`(번들 `rankings.json` 파싱·필터별 개수·급상승순/조회수순 정렬·카테고리 필터·URL 규칙·delta 근거 필드 일관성·순위 변동/`categorySource` 필드·영화/드라마 카테고리, JSON 파싱 실패 처리, 최신 문서 선택), `NewTopLogicTest`(새 1위 알림: 첫 기준 저장·알림 없음, `updatedAt` 동일 시 스킵, 국내/국외 1위 변경 알림 제목·본문, 최대 2건, 알림 탭 목적지 국내/국외·일간·카테고리), `RankChangeTest`(순위 변동 표시 `▲3`·`▼2`·`–`·`NEW`·필터/정렬과 무관하게 고정), `InterestCategoryLogicTest`(관심 카테고리 알림: 첫 기준 저장만, `updatedAt` 동일 스킵, 카테고리 1위 변경 알림, 국내 일간만 사용, 새로 켠 카테고리 기준 저장만, 카테고리당 24시간 1건·전체 최대 3건 스팸 방지)
 - 수집기 테스트: `collector/test_fetch_rankings.py` (총 37개) — 조회수/길이/상대시각/월 단위 처리 파싱, `viewsPerHour` 공식, RSS·채널 페이지 파싱(영문·국문), 기간 창·급상승순 선택·유형별 상위 선택, 순위 변동(직전 파일 없음/깨짐, 신규 진입, 상승·하락·동일, 형식·기간 분리, 검증 거부), 카테고리 보정 규칙(영화 리뷰·방송사 드라마·키즈 및 보수적 미적용), `history.json` 로드·저장·35일 만료, 근사 조회수 제외(기준점 불변 포함), 1시간 미만 간격의 직전 delta 재사용(기준점 불변), 1시간 이상 delta 계산·음수 폴백, 순위 밖 후보 히스토리 저장, delta 검증(근사+delta 거부, `deltaHours >= 1`), 스키마 검증(정렬·공식 일치), 채널 구성 균형, 실제 번들 데이터 검증
+
+## 스토어 스크린샷 (`store/screenshots/`, v0.6.0)
+
+Play Console 등록용 폰 스크린샷 6장입니다. 이 환경의 `/workspace/.toolchain/sdk`에는 **에뮬레이터·시스템 이미지가 없고 `/dev/kvm`도 없어** 실기기/에뮬레이터 실행 캡처가 불가능하므로, 실제 앱 화면(`InguepDongScreen` 컴포저블 — `InguepDongApp` 과 같은 화면)을 **JVM Compose 렌더러(Robolectric 4.18.1 네이티브 그래픽 + Roborazzi 1.49.0)** 로 그대로 렌더해 캡처했습니다(가짜 목업 아님).
+
+- 화면 설정: `432dp × 768dp · 400dpi` → **1080 × 1920 px (9:16)**
+  - 360dp(1080×1920@xxhdpi) 폭에서는 카드의 `조회수 · 업로드 시각 · 영상 길이` 줄이 한 줄에 다 들어가지 않아 길이 텍스트가 세로로 꺾이는 기존 레이아웃 문제가 보여, 스토어용 캡처는 432dp 폭 기기로 렌더했습니다.
+- 하단 AdMob 배너는 `showAd = false` 로 제외해 테스트 광고가 찍히지 않습니다.
+- 썸네일은 번들 `rankings.json` 의 실제 YouTube 썸네일 URL 을 Coil 로 받아 표시했습니다.
+- 실행: `./gradlew --no-daemon testDebugUnitTest --tests "com.ingeupdong.android.screenshots.StoreScreenshotsTest" -PscreenshotTests`
+  - `-PscreenshotTests` 를 붙일 때만 `app/src/screenshotTest/java` 와 Robolectric·Roborazzi 의존성이 추가됩니다(기본 `./gradlew test` 에는 영향 없음).
+
+| 파일 | 화면 | 내용 |
+| --- | --- | --- |
+| `01-domestic-daily.png` | 국내 · 일간 · 전체 | 국내 일간 9~12위 — 순위 변동 배지 `▲1`·`▲3`·`–` |
+| `02-global-daily.png` | 국외 · 일간 · 전체 | 국외 일간 1~3위 (급상승순) |
+| `03-shorts-filter.png` | 국내 · 일간 · 쇼츠 | `쇼츠` 필터 (쇼츠 60개) |
+| `04-category-filter.png` | 국내 · 일간 · 게임 | 카테고리 필터 `게임` 선택 (8개) |
+| `05-interest-category-notify.png` | 정보 다이얼로그 · 관심 카테고리 알림 | 카테고리별 알림 토글 (음악·게임 등 켜짐) |
+| `06-info-dialog.png` | 정보 다이얼로그 | 인급동 v0.6.0, 데이터 갱신 시각, 수집 채널, 데이터 기준 |
+
+- 국내 일간 수집본에는 `여행` 카테고리 항목이 없어(주간·월간 각 1개) 카테고리 필터 화면은 항목이 충분한 `게임`(8개)으로 캡처했습니다.
 
 ## 알려진 한계
 

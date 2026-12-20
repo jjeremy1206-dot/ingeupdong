@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -88,7 +89,9 @@ import com.ingeupdong.android.ui.theme.IngeupColors
 import com.ingeupdong.android.util.AppLinks
 import com.ingeupdong.android.util.formatUpdatedAtKr
 import com.ingeupdong.android.util.formatUpdatedShortKr
+import com.ingeupdong.android.util.staleDataBannerText
 import com.ingeupdong.android.util.youtubeUrlFor
+import java.time.Instant
 
 @Composable
 fun InguepDongApp(
@@ -115,6 +118,50 @@ fun InguepDongApp(
         }
     }
 
+    InguepDongScreen(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onRefresh = viewModel::refresh,
+        onInfo = viewModel::openInfo,
+        onCloseInfo = viewModel::closeInfo,
+        onSelectRegion = viewModel::selectRegion,
+        onSelectPeriod = viewModel::selectPeriod,
+        onSelectVideoType = viewModel::selectVideoType,
+        onSelectCategory = viewModel::selectCategory,
+        onSelectSortOrder = viewModel::selectSortOrder,
+        onItemClick = { item -> openYouTube(context, item) },
+        onNewTopNotificationChange = viewModel::setNewTopNotificationEnabled,
+        onNotificationPermissionDenied = viewModel::onNotificationPermissionDenied,
+        onInterestCategoryToggle = viewModel::setInterestCategoryEnabled,
+        onInterestPermissionDenied = viewModel::onInterestNotificationPermissionDenied,
+        showAd = true,
+    )
+}
+
+/**
+ * InguepDongApp 의 화면 본체.
+ * 상태([state])와 콜백을 인자로 받아 ViewModel 없이도 그대로 렌더할 수 있다(미리보기·JVM 스크린샷 렌더러용).
+ * [showAd] 를 false 로 두면 하단 AdMob 배너 영역을 아예 그리지 않는다.
+ */
+@Composable
+fun InguepDongScreen(
+    state: RankingUiState,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onRefresh: () -> Unit = {},
+    onInfo: () -> Unit = {},
+    onCloseInfo: () -> Unit = {},
+    onSelectRegion: (Region) -> Unit = {},
+    onSelectPeriod: (Period) -> Unit = {},
+    onSelectVideoType: (VideoType) -> Unit = {},
+    onSelectCategory: (String?) -> Unit = {},
+    onSelectSortOrder: (SortOrder) -> Unit = {},
+    onItemClick: (RankingItem) -> Unit = {},
+    onNewTopNotificationChange: (Boolean) -> Unit = {},
+    onNotificationPermissionDenied: () -> Unit = {},
+    onInterestCategoryToggle: (String, Boolean) -> Unit = { _, _ -> },
+    onInterestPermissionDenied: () -> Unit = {},
+    showAd: Boolean = true,
+) {
     Scaffold(
         containerColor = IngeupColors.Bg,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -128,10 +175,10 @@ fun InguepDongApp(
             // 아래로 스크롤하면 접히고 본문 카드가 화면을 넓게 쓴다.
             HeaderBar(
                 refreshing = state.refreshing,
-                onRefresh = viewModel::refresh,
-                onInfo = viewModel::openInfo,
+                onRefresh = onRefresh,
+                onInfo = onInfo,
             )
-            RegionSegment(selected = state.region, onSelect = viewModel::selectRegion)
+            RegionSegment(selected = state.region, onSelect = onSelectRegion)
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     state.loading && state.document == null -> {
@@ -143,7 +190,7 @@ fun InguepDongApp(
                     state.document == null -> {
                         EmptyState(
                             refreshing = state.refreshing,
-                            onRetry = viewModel::refresh,
+                            onRetry = onRefresh,
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
@@ -151,30 +198,32 @@ fun InguepDongApp(
                         RankingList(
                             state = state,
                             document = state.document!!,
-                            onItemClick = { item -> openYouTube(context, item) },
-                            onInfo = viewModel::openInfo,
-                            onPeriod = viewModel::selectPeriod,
-                            onVideoType = viewModel::selectVideoType,
-                            onCategory = viewModel::selectCategory,
-                            onSortOrder = viewModel::selectSortOrder,
+                            onItemClick = onItemClick,
+                            onInfo = onInfo,
+                            onPeriod = onSelectPeriod,
+                            onVideoType = onSelectVideoType,
+                            onCategory = onSelectCategory,
+                            onSortOrder = onSelectSortOrder,
                         )
                     }
                 }
             }
             // 화면 최하단 고정 Google AdMob 띠 배너(콘텐츠 영역은 weight(1f) 로 위 공간만 사용).
-            AdBanner()
+            if (showAd) {
+                AdBanner()
+            }
         }
     }
 
     if (state.infoVisible) {
         InfoDialog(
             state = state,
-            onClose = viewModel::closeInfo,
-            onRefresh = viewModel::refresh,
-            onNewTopNotificationChange = viewModel::setNewTopNotificationEnabled,
-            onNotificationPermissionDenied = viewModel::onNotificationPermissionDenied,
-            onInterestCategoryToggle = viewModel::setInterestCategoryEnabled,
-            onInterestPermissionDenied = viewModel::onInterestNotificationPermissionDenied,
+            onClose = onCloseInfo,
+            onRefresh = onRefresh,
+            onNewTopNotificationChange = onNewTopNotificationChange,
+            onNotificationPermissionDenied = onNotificationPermissionDenied,
+            onInterestCategoryToggle = onInterestCategoryToggle,
+            onInterestPermissionDenied = onInterestPermissionDenied,
         )
     }
 }
@@ -293,12 +342,20 @@ private fun RankingList(
     // 국내/국외를 바꾸거나 알림 탭으로 이동하면 목록 맨 위(필터 머리말)부터 다시 보여 준다.
     LaunchedEffect(state.region, state.period, state.navNonce) { listState.scrollToItem(0) }
 
+    // 갱신이 12시간 이상 늦어진 데이터(원격 피드·내장 데이터 모두)면 목록 맨 위에 얇은 안내 배너를 보여 준다.
+    val staleNotice = staleDataBannerText(document.updatedAt, Instant.now())
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (staleNotice != null) {
+            item(key = "stale_data_banner") {
+                StaleDataBanner(text = staleNotice)
+            }
+        }
         item(key = "filters_${state.region.key}") {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 CompactChipRow(label = "기간") {
@@ -406,6 +463,39 @@ private fun RankingList(
                 )
             }
         }
+    }
+}
+
+/**
+ * 갱신이 12시간 이상 늦어진 데이터를 표시 중일 때 목록 맨 위에 놓이는 얇은 안내 배너.
+ * 눌러도 아무 동작이 없다(클릭 처리 없음). 새로고침 버튼은 헤더의 기존 위치 그대로 둔다.
+ */
+@Composable
+private fun StaleDataBanner(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(IngeupColors.CoralSoft)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.Schedule,
+            contentDescription = null,
+            tint = IngeupColors.CoralDeep,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = text,
+            color = IngeupColors.CoralDeep,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            lineHeight = 15.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
