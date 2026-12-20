@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>개인정보처리방침 · 인급동</title>
+  <meta name="description" content="인급동(com.ingeupdong.android) 개인정보처리방침. 앱이 직접 수집하는 개인정보는 없고 받아 둔 공개 랭킹 목록 캐시만 기기에 저장됩니다. 하단 광고는 Google AdMob 이 게재하며 광고 식별자(ADID) 안내와 맞춤형 광고 거부 방법을 포함합니다. 영상 카드를 누르면 YouTube 앱·브라우저로 연결됩니다.">
+  <style>
+    :root {
+      --bg: #fdf8f4;
+      --surface: #ffffff;
+      --text: #241c18;
+      --muted: #6f625b;
+      --line: #eadfd7;
+      --primary: #f04b33;
+      --primary-soft: #fff1eb;
+      --primary-line: #f7c4b6;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR",
+        "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.75;
+      word-break: keep-all;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 28px 18px 56px;
+    }
+    header.hero {
+      background: linear-gradient(135deg, #ff8a6b 0%, #f04b33 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 28px 24px 24px;
+      box-shadow: 0 10px 28px rgba(240, 75, 51, 0.18);
+    }
+    .app-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+    .play-icon {
+      display: inline-block;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 6px 0 6px 10px;
+      border-color: transparent transparent transparent #fff;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 5vw, 32px);
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      font-size: 14.5px;
+      opacity: 0.95;
+    }
+    .summary {
+      margin-top: 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: 0 2px 10px rgba(60, 40, 30, 0.04);
+    }
+    .summary strong {
+      display: block;
+      font-size: 15px;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+    .summary ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 6px;
+    }
+    .summary li {
+      position: relative;
+      padding-left: 22px;
+      font-size: 15px;
+    }
+    .summary li::before {
+      content: "✓";
+      position: absolute;
+      left: 0;
+      top: 0;
+      color: var(--primary);
+      font-weight: 800;
+    }
+    section.card {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px 22px 20px;
+      box-shadow: 0 2px 10px rgba(60, 40, 30, 0.04);
+    }
+    h2 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 12px;
+      font-size: 18.5px;
+      line-height: 1.4;
+      letter-spacing: -0.01em;
+    }
+    h2 .num {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 800;
+    }
+    p { margin: 0 0 10px; }
+    p:last-child, ul:last-child, table:last-child { margin-bottom: 0; }
+    ul { margin: 0 0 10px; padding-left: 20px; }
+    li { margin: 3px 0; }
+    li::marker { color: var(--primary); }
+    a { color: var(--primary); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+    a:hover { opacity: 0.8; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.88em;
+      background: #f6efe9;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1px 6px;
+      overflow-wrap: anywhere;
+    }
+    .note {
+      background: var(--primary-soft);
+      border: 1px solid var(--primary-line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 14.5px;
+      color: #6b3327;
+      margin-top: 12px;
+    }
+    .table-scroll { margin: 10px 0 12px; overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14.5px;
+      min-width: 360px;
+    }
+    th, td {
+      text-align: left;
+      vertical-align: top;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    th {
+      width: 34%;
+      background: #fbf4ee;
+      color: #5a4a42;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    tr:last-child th, tr:last-child td { border-bottom: 0; }
+    .meta {
+      display: grid;
+      gap: 6px;
+      font-size: 14.5px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .meta div { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+    .meta dt { color: var(--muted); }
+    .meta dd { margin: 0; color: var(--text); }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    footer nav {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 16px;
+      margin-bottom: 8px;
+    }
+    @media (max-width: 480px) {
+      .wrap { padding: 16px 12px 40px; }
+      header.hero { padding: 22px 18px 20px; }
+      section.card { padding: 18px 16px 16px; }
+      .summary { padding: 16px; }
+      th { white-space: normal; width: 32%; }
+      th, td { padding: 9px 8px; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1a1513;
+        --surface: #241d1a;
+        --text: #f3ebe5;
+        --muted: #b5a59c;
+        --line: #3b2f2a;
+        --primary: #ff7a5e;
+        --primary-soft: #3a241e;
+        --primary-line: #5a352b;
+      }
+      code { background: #2e2521; }
+      th { background: #2c221e; color: #d9c8be; }
+      .note { color: #ffd4c7; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="app-badge"><span class="play-icon" aria-hidden="true"></span> 인급동 · Android</div>
+      <h1>개인정보처리방침</h1>
+      <p>인급동은 유튜브 인기 급상승 영상을 시간당 조회수 증가 속도(급상승순)로 보여 주는 앱입니다.<br>이 방침은 앱과 앱에 표시되는 광고가 어떤 정보를 다루고 다루지 않는지 안내합니다.</p>
+    </header>
+
+    <div class="summary" aria-label="핵심 요약">
+      <strong>한눈에 보는 핵심</strong>
+      <ul>
+        <li>회원가입·로그인이 없고, <b>앱이 직접 수집하는 개인정보가 없습니다.</b></li>
+        <li>이름·전화번호·위치정보 등을 수집하거나 요청하지 않습니다.</li>
+        <li>앱이 기기에 저장하는 것은 <b>받아 둔 공개 랭킹 목록 사본(캐시)뿐</b>이며 외부 서버로 보내지 않습니다.</li>
+        <li>하단 띠 배너 광고는 <b>Google AdMob</b> 이 게재하며, <b>광고 식별자(ADID)</b>가 맞춤형 광고에 쓰일 수 있습니다. 기기 설정에서 <b>맞춤형 광고를 끌 수 있습니다.</b>(5번 참고)</li>
+        <li>네트워크 통신은 공개 랭킹 목록(<code>rankings.json</code>) 조회, 썸네일 이미지(YouTube 이미지 서버) 불러오기, Google AdMob 광고 요청, 영상 카드를 눌렀을 때 YouTube 앱·브라우저 열기입니다.</li>
+      </ul>
+    </div>
+
+    <section class="card" aria-labelledby="s1">
+      <h2 id="s1"><span class="num">1</span>앱 정보</h2>
+      <div class="table-scroll">
+        <table>
+          <tbody>
+            <tr><th>앱 이름</th><td>인급동</td></tr>
+            <tr><th>패키지 이름</th><td><code>com.ingeupdong.android</code></td></tr>
+            <tr><th>운영 형태</th><td>개인이 만든 무료 정보 앱 (회원가입·로그인 없음)</td></tr>
+            <tr><th>광고</th><td>화면 하단 띠 배너 광고 — Google AdMob (무료 운영을 위해 표시)</td></tr>
+            <tr><th>시행일</th><td>2026년 12월 20일</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="s2">
+      <h2 id="s2"><span class="num">2</span>앱이 직접 수집하는 개인정보 — 없음</h2>
+      <p>인급동 앱 자체는 <b>어떤 개인정보도 수집·저장·전송하지 않습니다.</b> 다만 광고 표시를 위해 Google AdMob SDK가 광고 식별자 등을 처리할 수 있으며, 이는 5번에서 자세히 설명합니다.</p>
+      <ul>
+        <li>회원가입과 로그인 절차가 없습니다. 즐겨찾기·찜 같은 계정 기반 기능도 없습니다.</li>
+        <li>이름, 전화번호, 이메일 주소, 생년월일, 위치정보, 연락처, 사진 등을 수집하지 않습니다.</li>
+        <li>앱은 위치·연락처·카메라·마이크·저장소 권한을 요청하지 않습니다.</li>
+        <li>사용하는 권한은 <b>인터넷</b>, <b>네트워크 상태 확인</b>(랭킹 목록·썸네일·광고 요청), <b>광고 식별자</b>(<code>com.google.android.gms.permission.AD_ID</code>, Android 13+ 광고용)와 Google AdMob SDK가 자동으로 추가하는 광고 서비스 권한(<code>ACCESS_ADSERVICES_AD_ID</code>·<code>ACCESS_ADSERVICES_ATTRIBUTION</code>·<code>ACCESS_ADSERVICES_TOPICS</code>, <code>WAKE_LOCK</code>, <code>FOREGROUND_SERVICE</code>)입니다.</li>
+        <li>이용 통계·분석 도구는 넣지 않았고, 광고 SDK는 <b>Google AdMob(Google Mobile Ads SDK) 하나</b>만 사용합니다.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="s3">
+      <h2 id="s3"><span class="num">3</span>기기 안에만 저장되는 정보</h2>
+      <p>앱은 오프라인에서도 최신 랭킹을 보여 주기 위해 아래 값만 <b>사용자 기기의 앱 내부 저장소</b>에 저장합니다.</p>
+      <div class="table-scroll">
+        <table>
+          <tbody>
+            <tr><th>원격 랭킹 목록 캐시</th><td>GitHub Pages에서 받아 둔 공개 랭킹 목록 파일(<code>rankings.json</code>)의 사본 — 앱 내부 파일 <code>rankings_remote_cache.json</code></td></tr>
+            <tr><th>내장 랭킹 목록</th><td>앱에 함께 배포되는 공개 랭킹 목록(<code>assets/rankings.json</code>) — 앱과 함께 설치되는 읽기 전용 파일</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>이 값들은 <b>외부 서버로 전송되지 않습니다.</b> 서버에 사용자 계정이나 기록이 만들어지지 않습니다.</li>
+        <li>저장되는 내용은 누구에게나 공개된 유튜브 영상의 제목·채널·조회수·주소 같은 랭킹 정보뿐이며, 사용자를 식별하는 값은 없습니다.</li>
+        <li>앱을 삭제하면 기기에 저장된 캐시도 함께 지워집니다.</li>
+      </ul>
+      <div class="note">
+        기기의 Android 백업 기능을 켜 둔 경우에는 운영체제가 앱 데이터를 사용자의 기기 백업에 포함할 수 있습니다. 이는 앱이 아니라 기기의 백업 설정에 따른 동작이며, 기기 설정에서 켜고 끌 수 있습니다.
+      </div>
+      <p>광고 표시 과정에서 Google AdMob 이 처리하는 정보는 위와 별개이며 기기의 앱 저장소에 저장되지 않습니다(5번 참고).</p>
+    </section>
+
+    <section class="card" aria-labelledby="s4">
+      <h2 id="s4"><span class="num">4</span>네트워크 통신</h2>
+      <p>앱이 외부와 통신하는 경우는 <b>① GitHub Pages에 공개된 랭킹 목록(<code>rankings.json</code>) 불러오기</b>, <b>② 영상 썸네일 이미지 불러오기</b>, <b>③ 하단 배너 광고(Google AdMob) 요청</b>, <b>④ 사용자가 영상 카드를 눌렀을 때 YouTube 앱·브라우저 열기</b> 네 가지입니다.</p>
+      <ul>
+        <li><b>랭킹 목록</b> — 기본 주소: <a href="https://jjeremy1206-dot.github.io/ingeupdong/rankings.json" rel="noopener">https://jjeremy1206-dot.github.io/ingeupdong/rankings.json</a></li>
+        <li>앱을 열 때와 새로고침할 때 이 공개 파일을 내려받아 최신 랭킹을 보여 줍니다.</li>
+        <li>요청에는 사용자를 식별할 수 있는 정보를 넣지 않습니다.</li>
+        <li>통신이 실패하거나 오프라인이면 앱에 내장된 랭킹 목록(또는 이전에 받아 둔 캐시)으로 안내합니다.</li>
+        <li>이 요청은 GitHub Pages로 전달되므로 GitHub의 개인정보처리방침이 적용됩니다.</li>
+        <li><b>썸네일 이미지</b> — 목록 카드에 보이는 영상 썸네일을 YouTube 이미지 서버(<code>https://i.ytimg.com/vi/&lt;영상 ID&gt;/hqdefault.jpg</code>)에서 불러옵니다. 이때 접속 IP 주소, 기기·앱 정보 같은 일반적인 HTTP 요청 정보가 YouTube(Google) 서버로 전달됩니다.</li>
+        <li><b>광고 요청</b> — 화면 하단 배너 광고를 불러올 때 Google AdMob 서버로 광고 요청을 보냅니다. 이때 IP 주소, 기기·앱 정보(운영체제 버전, 언어, 화면 크기, 앱 버전), 광고 식별자(ADID), 광고 노출·클릭 같은 상호작용 정보가 Google LLC에 전송되어 광고 게재와 성과 측정에 사용될 수 있습니다.</li>
+        <li>광고 요청은 Google LLC의 <a href="https://policies.google.com/privacy" rel="noopener">Google 개인정보처리방침</a>과 <a href="https://policies.google.com/technologies/partner-sites" rel="noopener">Google이 내 앱 데이터를 사용하는 방식</a>에 따릅니다.</li>
+        <li><b>영상 열기</b> — 영상 카드를 눌렀을 때만 기기의 YouTube 앱 또는 브라우저로 해당 영상 주소(<code>https://www.youtube.com/watch?v=…</code> 또는 <code>https://www.youtube.com/shorts/…</code>)를 엽니다. 앱은 영상 시청 기록을 직접 저장하거나 수집하지 않습니다.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="s5">
+      <h2 id="s5"><span class="num">5</span>광고(Google AdMob)와 광고 식별자(ADID)</h2>
+      <p>인급동은 무료로 계속 운영하기 위해 화면 최하단에 <b>Google AdMob 배너 광고</b>를 표시합니다. 광고 SDK는 Google LLC가 제공하는 Google Mobile Ads SDK이며, 앱에는 다른 광고·분석 SDK가 없습니다.</p>
+      <p><b>광고 게재 과정에서 처리될 수 있는 정보</b></p>
+      <div class="table-scroll">
+        <table>
+          <tbody>
+            <tr><th>광고 식별자(ADID)</th><td>Android 광고 ID. 맞춤형 광고 제공과 광고 성과 측정에 사용됩니다. 사용자가 재설정하거나 삭제할 수 있습니다.</td></tr>
+            <tr><th>기기·앱 정보</th><td>기기 종류, 운영체제 버전, 언어·화면 크기, 앱 버전 등</td></tr>
+            <tr><th>IP 주소</th><td>광고 전송과 대략적인 지역(국가·도시 수준) 파악에 사용됩니다.</td></tr>
+            <tr><th>광고 상호작용</th><td>광고 노출·클릭 등 광고가 어떻게 표시되고 이용됐는지에 대한 정보</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>이 정보는 <b>Google 및 Google의 광고 파트너</b>가 수집·처리하며, 인급동은 이 정보를 별도로 저장하거나 다른 목적으로 사용하지 않습니다.</p>
+      <p><b>맞춤형 광고 거부(선택 해제) 방법</b></p>
+      <ul>
+        <li><b>Android 12 이상</b>: 기기 설정 → <b>개인정보 보호</b> → <b>광고</b> → <b>광고 ID 삭제</b>. 광고 ID를 삭제하면 앱이 새 맞춤형 광고 ID를 사용할 수 없습니다.</li>
+        <li><b>Android 11 이하</b>: 기기 설정 → <b>Google</b> → <b>광고</b> → <b>광고 개인 최적화 선택 해제</b>. (제조사에 따라 ‘설정 → 개인정보 보호 → 광고’ 경로일 수 있습니다.)</li>
+        <li><b>Google 광고 설정</b>: <a href="https://adssettings.google.com" rel="noopener">adssettings.google.com</a> 에서 맞춤형 광고를 끌 수 있습니다.</li>
+        <li>맞춤형 광고를 거부해도 앱에는 <b>광고가 계속 표시</b>되지만, 이용자의 관심과 덜 관련된 일반 광고가 표시됩니다. 랭킹·필터·새로고침 기능은 그대로 쓸 수 있습니다.</li>
+        <li>현재 광고를 끄는 유료 옵션(광고 제거)은 없습니다.</li>
+      </ul>
+      <p>광고에 관한 자세한 내용은 아래 Google 페이지에서 확인할 수 있습니다.</p>
+      <ul>
+        <li><a href="https://policies.google.com/privacy" rel="noopener">Google 개인정보처리방침</a></li>
+        <li><a href="https://policies.google.com/technologies/partner-sites" rel="noopener">Google이 내 앱 데이터를 사용하는 방식</a></li>
+        <li><a href="https://policies.google.com/technologies/ads" rel="noopener">Google 광고 및 개인정보 보호</a></li>
+      </ul>
+      <div class="note">
+        해외 사용자를 대상으로 출시범위를 넓히면 유럽경제지역(EEA)·영국 등 법령상 동의가 필요한 지역의 광고 동의 절차를 추가하고 이 방침을 갱신합니다.
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="s6">
+      <h2 id="s6"><span class="num">6</span>외부 앱·서비스 연결</h2>
+      <p>영상 카드를 누르면 기기의 <b>YouTube 앱 또는 브라우저</b>로 해당 영상이 열립니다. 앱이 사용자 몰래 다른 앱을 열거나 정보를 보내는 일은 없습니다.</p>
+      <ul>
+        <li>YouTube에서의 시청·로그인·정보 처리에는 <a href="https://policies.google.com/privacy" rel="noopener">Google 개인정보처리방침</a>이 적용됩니다.</li>
+        <li>인급동은 YouTube 채널의 공개 RSS·공개 채널 페이지에서 누구나 볼 수 있는 영상 정보(제목·채널·조회수·업로드 시각·길이)만 수집하며, Google·YouTube 와 제휴하거나 공식 승인을 받은 앱이 아닙니다.</li>
+      </ul>
+    </section>
+
+    <section class="card" aria-labelledby="s7">
+      <h2 id="s7"><span class="num">7</span>방침의 변경·문의</h2>
+      <p>앱 기능이나 정보 처리가 바뀌면 이 방침을 고쳐 이 페이지에 공개하고 시행일을 갱신합니다. 방침에 관한 문의, 오류 제보, 정보 삭제·정정 요청은 아래 GitHub 저장소 이슈로 남겨 주세요.</p>
+      <ul>
+        <li>문의처: <a href="https://github.com/jjeremy1206-dot/ingeupdong/issues" rel="noopener">인급동 GitHub 저장소 이슈</a></li>
+        <li>저장소: <a href="https://github.com/jjeremy1206-dot/ingeupdong" rel="noopener">github.com/jjeremy1206-dot/ingeupdong</a></li>
+      </ul>
+      <dl class="meta">
+        <div><dt>시행일:</dt><dd>2026년 12월 20일</dd></div>
+        <div><dt>버전:</dt><dd>인급동 0.3.0 (<code>com.ingeupdong.android</code>)</dd></div>
+      </dl>
+    </section>
+
+    <footer>
+      <nav aria-label="관련 링크">
+        <a href="https://github.com/jjeremy1206-dot/ingeupdong">GitHub 저장소</a>
+        <a href="https://jjeremy1206-dot.github.io/ingeupdong/rankings.json">랭킹 목록 (JSON)</a>
+        <a href="https://github.com/jjeremy1206-dot/ingeupdong/issues">이슈로 문의하기</a>
+      </nav>
+      <div>© 2026 인급동 · 회원가입 없이 쓰는 무료 유튜브 급상승 랭킹 앱</div>
+    </footer>
+  </div>
+</body>
+</html>
