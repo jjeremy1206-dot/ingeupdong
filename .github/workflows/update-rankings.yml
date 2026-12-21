@@ -19,7 +19,7 @@ concurrency:
 jobs:
   update-rankings:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout main
         uses: actions/checkout@v7
