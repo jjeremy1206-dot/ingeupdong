@@ -110,7 +110,7 @@
 
 `.github/workflows/update-rankings.yml`
 
-- `schedule`: `cron: "0 0,6,12,18 * * *"` — UTC 00·06·12·18시 = **KST 09·15·21·03시**(하루 4번) + `workflow_dispatch` 수동 실행
+- `schedule`: **하루 4회 자동 수집** — `cron: "47 17,23,5,11 * * *"`(UTC 17:47·23:47·05:47·11:47 = KST 02:47·08:47·14:47·20:47, 정각 고부하 회피) + `workflow_dispatch` 수동 실행
 - `permissions: contents: write`
 - Python 3.11 환경에서 `python3 collector/fetch_rankings.py --workers 6` → `python3 collector/validate_rankings.py` 실행 (검증 실패 시 중단·배포 안 함)
 - `fetch_rankings.py` 는 기본 경로 `collector/history.json` 을 전체 후보 히스토리로 읽고 갱신합니다. (`--history` 로 경로 변경, `--history-max-age-days` 기본 35일)
