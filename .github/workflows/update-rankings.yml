@@ -1,9 +1,12 @@
+
 name: Update rankings
 
-# 하루 4번 자동 수집: UTC 00·06·12·18시 = KST 09·15·21·03시
+# 하루 4회 자동 수집: KST 02:47 / 08:47 / 14:47 / 20:47 (UTC 17:47 / 23:47 / 05:47 / 11:47)
 on:
   schedule:
-    - cron: "0 0,6,12,18 * * *"
+    # KST 02:47 / 08:47 / 14:47 / 20:47 (UTC 17:47 / 23:47 / 05:47 / 11:47)
+    # 정각 고부하를 피하고, 지연돼도 목표 시각(03/09/15/21시) 근처에 끝나도록 13분 앞당김
+    - cron: '47 17,23,5,11 * * *'
   workflow_dispatch:
 
 permissions:
@@ -19,13 +22,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
