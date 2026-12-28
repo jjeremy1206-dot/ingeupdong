@@ -241,7 +241,7 @@ class RankingLogicTest(unittest.TestCase):
         for i in range(8):
             items.append(_mk(f"V{i:010d}", 100 + i, 2))
             items.append(_mk(f"S{i:010d}", 200 + i, 2, is_short=True))
-        out = fr.select_period(items, NOW, 48, top_per_type=3)
+        out = fr.select_period(items, NOW, 48, top_per_type=3, min_per_category=0)
         self.assertEqual(len(out), 6)
         shorts = [x for x in out if x["isShort"]]
         regular = [x for x in out if not x["isShort"]]
@@ -254,6 +254,7 @@ class RankingLogicTest(unittest.TestCase):
 
     def test_default_top_per_type_is_200(self):
         self.assertEqual(fr.TOP_PER_TYPE, 200)
+        self.assertEqual(fr.MIN_PER_CATEGORY, 10)
         items = []
         for i in range(230):
             items.append(_mk(f"R{i:010d}", 1000 + i, 2))
@@ -262,6 +263,66 @@ class RankingLogicTest(unittest.TestCase):
         self.assertEqual(len(out), 400)
         self.assertEqual(sum(1 for x in out if x["isShort"]), 200)
         self.assertEqual(sum(1 for x in out if not x["isShort"]), 200)
+
+    def test_select_period_min_per_category_fills_minor_categories(self):
+        """상위 top_per_type 밖의 소수 카테고리도 최소 min_per_category개까지 채운다."""
+        items = []
+        # 일반: 인기(테스트) 6개가 상위, 그 밖에 여행 3개(급상승순 낮음)
+        for i in range(6):
+            it = _mk(f"R{i:010d}", 50_000 - i, 1)
+            it["category"] = "인기"
+            items.append(it)
+        for i in range(3):
+            it = _mk(f"T{i:010d}", 1_000 - i, 5)
+            it["category"] = "여행"
+            items.append(it)
+        # 쇼츠: 인기(테스트) 6개 + 여행 2개
+        for i in range(6):
+            it = _mk(f"S{i:010d}", 60_000 - i, 1, is_short=True)
+            it["category"] = "인기"
+            items.append(it)
+        for i in range(2):
+            it = _mk(f"W{i:010d}", 2_000 - i, 5, is_short=True)
+            it["category"] = "여행"
+            items.append(it)
+
+        out = fr.select_period(items, NOW, 48, top_per_type=5, min_per_category=2)
+        regular = [x for x in out if not x["isShort"]]
+        shorts = [x for x in out if x["isShort"]]
+        # 상위 5개(인기 5) + 여행 2개(급상승순 상위 2개) = 7
+        self.assertEqual(len(regular), 7)
+        self.assertEqual(sum(1 for x in regular if x["category"] == "인기"), 5)
+        self.assertEqual(sum(1 for x in regular if x["category"] == "여행"), 2)
+        self.assertEqual(
+            sorted(x["videoId"] for x in regular if x["category"] == "여행"),
+            ["T0000000000", "T0000000001"],
+        )
+        self.assertEqual(len(shorts), 7)
+        self.assertEqual(sum(1 for x in shorts if x["category"] == "여행"), 2)
+        # 전체 정렬은 여전히 급상승순
+        vphs = [x["viewsPerHour"] for x in out]
+        self.assertEqual(vphs, sorted(vphs, reverse=True))
+        self.assertEqual([x["rank"] for x in out], list(range(1, len(out) + 1)))
+
+        # min_per_category=0 이면 채우지 않음
+        out0 = fr.select_period(items, NOW, 48, top_per_type=5, min_per_category=0)
+        self.assertEqual(len(out0), 10)
+        self.assertEqual(sum(1 for x in out0 if x["category"] == "여행"), 0)
+
+        # 이미 상위 top_per_type 안에 min_per_category 이상 있는 카테고리는 더 채우지 않음
+        items2 = []
+        for i in range(8):
+            it = _mk(f"A{i:010d}", 50_000 - i, 1)
+            it["category"] = "인기"
+            items2.append(it)
+        for i in range(3):
+            it = _mk(f"B{i:010d}", 1_000 - i, 5)
+            it["category"] = "여행"
+            items2.append(it)
+        out2 = fr.select_period(items2, NOW, 48, top_per_type=5, min_per_category=2)
+        self.assertEqual(sum(1 for x in out2 if x["category"] == "인기"), 5)
+        self.assertEqual(sum(1 for x in out2 if x["category"] == "여행"), 2)
+        self.assertEqual(len(out2), 7)
 
     def test_select_period_prefers_rising_over_total_views(self):
         items = [
@@ -734,7 +795,7 @@ class BundledDataTest(unittest.TestCase):
         path = ROOT / "app" / "src" / "main" / "assets" / "rankings.json"
         self.assertTrue(path.exists(), f"missing {path}")
         doc = json.loads(path.read_text(encoding="utf-8"))
-        errors = fr.validate_rankings(doc, min_items=30)
+        errors = fr.validate_rankings(doc, min_items=30, min_per_category=fr.MIN_PER_CATEGORY)
         self.assertEqual(errors, [])
         summary = fr.summarize(doc)
         for region in ("domestic", "global"):

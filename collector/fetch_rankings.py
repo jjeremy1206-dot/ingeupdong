@@ -63,6 +63,10 @@ REGION_LABELS = {"domestic": "국내", "global": "국외"}
 # 랭킹 리스트 크기: 영상 유형별 상위 N 개를 합쳐 조회수 순으로 정렬
 TOP_PER_TYPE = 200
 
+# 카테고리별 최소 할당: 상위 TOP_PER_TYPE 밖이라도 카테고리별로 최소 이 개수만큼은
+# 급상승순으로 채워 넣는다(소수 카테고리가 랭킹·앱 필터 칩에서 누락되지 않도록).
+MIN_PER_CATEGORY = 10
+
 # 기준 관측(anchor)과 현재 관측 사이의 최소 간격(시간).
 # 간격이 이보다 짧으면 새로 계산하지 않고 직전에 측정한 증가 속도를 재사용한다.
 DELTA_MIN_HOURS = 1.0
@@ -769,9 +773,12 @@ def select_period(
         Dict[str, Tuple[float, str, Optional[int], Optional[float], Optional[float]]]
     ] = None,
     previous_ranks_by_type: Optional[Dict[bool, Dict[str, int]]] = None,
+    min_per_category: int = MIN_PER_CATEGORY,
 ) -> List[Dict[str, Any]]:
     """기간 창 안의 영상 중 일반/쇼츠 각각 급상승순(시간당 조회수) 상위 N개를 뽑아 합친다.
 
+    상위 top_per_type 밖이라도 카테고리별 개수가 min_per_category 미만인 카테고리는
+    같은 형식·기간 창 안의 남은 영상 중 급상승순으로 최소 개수까지 채워 넣는다.
     metrics_by_id 가 주어지면 전체 후보 히스토리로 미리 계산해 둔 지표를 사용한다.
     없으면 모든 영상을 평균 속도(avg)로 계산한다. 근사 조회수(viewsApprox=True)는 항상 avg다.
     previous_ranks_by_type 은 직전 수집본의 같은 지역·기간·형식 목록 순위표이며,
@@ -804,6 +811,22 @@ def select_period(
             out.append((it, metrics))
             if len(out) >= top_per_type:
                 break
+        if min_per_category and min_per_category > 0:
+            # 상위 top_per_type 안의 카테고리별 개수가 min_per_category 미만인 카테고리만
+            # 남은 후보에서 급상승순으로 채운다(이미 충분한 카테고리는 건드리지 않는다).
+            counts: Dict[str, int] = {}
+            for it, _ in out:
+                cat = it.get("category") or ""
+                counts[cat] = counts.get(cat, 0) + 1
+            for it, metrics in in_window:
+                if bool(it.get("isShort")) != is_short or it["videoId"] in seen:
+                    continue
+                cat = it.get("category") or ""
+                if counts.get(cat, 0) >= min_per_category:
+                    continue
+                seen.add(it["videoId"])
+                out.append((it, metrics))
+                counts[cat] = counts.get(cat, 0) + 1
         return out
 
     merged = pick(False) + pick(True)
@@ -864,6 +887,7 @@ def build_rankings(
     history: Optional[Dict[str, Dict[str, Any]]] = None,
     history_max_age_days: float = HISTORY_MAX_AGE_DAYS,
     previous: Optional[Dict[str, Any]] = None,
+    min_per_category: int = MIN_PER_CATEGORY,
 ) -> Dict[str, Any]:
     """랭킹 문서를 만든다. history 가 주어지면 전체 후보 기준점을 갱신(in-place)한다.
 
@@ -899,6 +923,7 @@ def build_rankings(
                     top_per_type,
                     metrics_by_id=metrics_by_id,
                     previous_ranks_by_type=prev_by_type,
+                    min_per_category=min_per_category,
                 ),
             }
     return {
@@ -925,8 +950,16 @@ def build_rankings(
 
 
 def validate_rankings(
-    doc: Dict[str, Any], min_items: int = 30, max_per_type: int = TOP_PER_TYPE
+    doc: Dict[str, Any],
+    min_items: int = 30,
+    max_per_type: int = TOP_PER_TYPE,
+    min_per_category: int = 0,
 ) -> List[str]:
+    """rankings.json 스키마·정렬 검증.
+
+    min_per_category 가 0 이면 형식별 개수 상한은 max_per_type 그대로다.
+    0 보다 크면 카테고리 최소 할당 보강분(카테고리 수 × min_per_category)까지 허용한다.
+    """
     errors: List[str] = []
     if doc.get("schemaVersion") != SCHEMA_VERSION:
         errors.append("schemaVersion mismatch")
@@ -951,15 +984,26 @@ def validate_rankings(
             items = p.get("items") or []
             if len(items) < min_items:
                 errors.append(f"{region}.{period}: only {len(items)} items (< {min_items})")
-            regular_count = sum(1 for it in items if not it.get("isShort"))
-            shorts_count = len(items) - regular_count
-            if regular_count > max_per_type:
+            regular_items = [it for it in items if not it.get("isShort")]
+            shorts_items = [it for it in items if it.get("isShort")]
+            regular_count = len(regular_items)
+            shorts_count = len(shorts_items)
+
+            def _type_cap(type_items: List[Dict[str, Any]]) -> int:
+                if min_per_category and min_per_category > 0:
+                    cats = {it.get("category") or "" for it in type_items}
+                    return max_per_type + len(cats) * min_per_category
+                return max_per_type
+
+            regular_cap = _type_cap(regular_items)
+            shorts_cap = _type_cap(shorts_items)
+            if regular_count > regular_cap:
                 errors.append(
-                    f"{region}.{period}: {regular_count} regular items (> {max_per_type} per type)"
+                    f"{region}.{period}: {regular_count} regular items (> {regular_cap} per type)"
                 )
-            if shorts_count > max_per_type:
+            if shorts_count > shorts_cap:
                 errors.append(
-                    f"{region}.{period}: {shorts_count} shorts items (> {max_per_type} per type)"
+                    f"{region}.{period}: {shorts_count} shorts items (> {shorts_cap} per type)"
                 )
             prev_vph = None
             seen = set()
@@ -1121,6 +1165,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cache-dir", default=None)
     ap.add_argument("--now", default=None, help="기준 시각 ISO8601 (기본: 현재 UTC)")
     ap.add_argument("--top-per-type", type=int, default=TOP_PER_TYPE)
+    ap.add_argument(
+        "--min-per-category",
+        type=int,
+        default=MIN_PER_CATEGORY,
+        help="형식별 상위 N 밖이라도 카테고리별로 최소 이 개수까지 채워 넣음 (0 이면 비활성)",
+    )
     ap.add_argument("--min-items", type=int, default=30, help="검증 최소 항목 수(기간별)")
     ap.add_argument("--allow-warn", action="store_true", help="검증 경고가 있어도 저장")
     ap.add_argument(
@@ -1204,6 +1254,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         history=history,
         history_max_age_days=args.history_max_age_days,
         previous=previous,
+        min_per_category=args.min_per_category,
     )
     summary = summarize(doc)
     print(json.dumps(summary, ensure_ascii=False, indent=1))
@@ -1246,7 +1297,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print("rankChange:", json.dumps(rank_change_counts, ensure_ascii=False))
     print("categorySource:", json.dumps(category_source_counts, ensure_ascii=False))
 
-    errors = validate_rankings(doc, min_items=args.min_items)
+    errors = validate_rankings(doc, min_items=args.min_items, min_per_category=args.min_per_category)
     if errors:
         print(f"validation: {len(errors)} issue(s)", file=sys.stderr)
         for e in errors[:40]:

@@ -3,6 +3,7 @@
 """rankings.json 스키마·정렬(급상승순=viewsPerHour 내림차순)·기간·건수 검증 CLI.
 
 건수 기준: 기간마다 최소 min_items(30) 이상, 형식(일반/쇼츠)당 최대 TOP_PER_TYPE(200)위.
+카테고리 최소 할당(MIN_PER_CATEGORY) 보강분은 카테고리 수 × MIN_PER_CATEGORY 만큼 여유를 두고 검증.
 
 사용 예:
   python3 collector/validate_rankings.py                 # 번들 assets 검증
@@ -34,7 +35,9 @@ def main() -> int:
             failed = True
             continue
         doc = json.loads(p.read_text(encoding="utf-8"))
-        errors = fr.validate_rankings(doc, min_items=30, max_per_type=fr.TOP_PER_TYPE)
+        errors = fr.validate_rankings(
+            doc, min_items=30, max_per_type=fr.TOP_PER_TYPE, min_per_category=fr.MIN_PER_CATEGORY
+        )
         summary = fr.summarize(doc) if not errors else {}
         if errors:
             failed = True
