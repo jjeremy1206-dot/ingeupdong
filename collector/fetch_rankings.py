@@ -277,7 +277,9 @@ def parse_videos_page(html: str, now: dt.datetime) -> List[Dict[str, Any]]:
                 content = ((part.get("text") or {}).get("content") or "").strip()
                 label = (part.get("accessibilityLabel") or "").strip()
                 if views is None and ("view" in label.lower() or "조회수" in label):
-                    views = parse_count_text(label) or parse_count_text(content)
+                    views = parse_count_text(label)
+                    if views is None:
+                        views = parse_count_text(content)
                 elif published is None:
                     published = parse_relative_time(label or content, now)
                 elif views is None:
@@ -405,7 +407,9 @@ def fetch_channel(channel: Dict[str, Any], now: dt.datetime, cache_dir: Optional
         views = e.get("views")
         if views is None:
             views = views_map.get(vid)
-        if views is None:
+        # 0 조회수(비공개·라이브 예정·집계 전 등)는 랭킹 후보로 쓰지 않는다.
+        # 그대로 넣으면 viewsPerHour 가 0.0 이 되어 검증에서 실패한다.
+        if views is None or int(views) <= 0:
             continue
         pub = e.get("publishedAt") or pub_map.get(vid)
         if not pub:
@@ -434,7 +438,7 @@ def fetch_channel(channel: Dict[str, Any], now: dt.datetime, cache_dir: Optional
         vid = e["videoId"]
         if vid in seen:
             continue
-        if e.get("views") is None or not e.get("publishedAt"):
+        if e.get("views") is None or int(e["views"]) <= 0 or not e.get("publishedAt"):
             continue
         seen.add(vid)
         category, category_source = classify_category(e["title"], ch_name, channel.get("category", ""))
@@ -492,6 +496,12 @@ def views_per_hour(views: int, published_at: dt.datetime, now: dt.datetime) -> f
     """
     age_hours = (now - published_at).total_seconds() / 3600.0
     return round(int(views) / max(age_hours + 2.0, 2.0), 1)
+
+
+def _has_positive_views(item: Dict[str, Any]) -> bool:
+    """랭킹 후보로 쓸 수 있는 항목인지: 조회수가 양의 정수여야 한다(0·음수·비정수 제외)."""
+    views = item.get("views")
+    return _is_int(views) and views > 0
 
 
 def _is_int(value: Any) -> bool:
@@ -692,6 +702,8 @@ def apply_history(
                     continue
                 if not (window_start <= pub <= future_limit):
                     continue
+                if not _has_positive_views(it):
+                    continue
                 current = best.get(vid)
                 if current is None:
                     best[vid] = it
@@ -788,6 +800,9 @@ def select_period(
     future_limit = now + dt.timedelta(hours=2)
     in_window: List[Tuple[Dict[str, Any], Tuple[float, str, Optional[int], Optional[float], Optional[float]]]] = []
     for it in all_items:
+        # 조회수 0(비공개·라이브 예정·집계 전)은 상위 랭킹에도 카테고리 보강에도 넣지 않는다.
+        if not _has_positive_views(it):
+            continue
         try:
             pub = parse_iso(it["publishedAt"])
         except Exception:  # noqa: BLE001

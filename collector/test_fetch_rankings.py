@@ -393,6 +393,170 @@ class RankingLogicTest(unittest.TestCase):
         self.assertEqual(fr.validate_rankings(doc, min_items=30, max_per_type=201), [])
 
 
+RSS_ZERO_VIEW_SAMPLE = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <title>제로뷰 채널</title>
+ <entry>
+  <id>yt:video:ZERO0000001</id>
+  <yt:videoId>ZERO0000001</yt:videoId>
+  <title>갓 올라온 영상</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=ZERO0000001"/>
+  <author><name>제로뷰 채널</name></author>
+  <published>2026-12-20T07:50:00+00:00</published>
+  <media:group>
+   <media:community><media:statistics views="0"/></media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:POSI0000001</id>
+  <yt:videoId>POSI0000001</yt:videoId>
+  <title>조회수 있는 영상</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=POSI0000001"/>
+  <author><name>제로뷰 채널</name></author>
+  <published>2026-12-20T07:00:00+00:00</published>
+  <media:group>
+   <media:community><media:statistics views="12345"/></media:community>
+  </media:group>
+ </entry>
+</feed>
+"""
+
+
+def _page_html_views(vid: str, title: str, views_label: str, views_text: str, rel_label: str) -> str:
+    data = {
+        "contents": {
+            "items": [
+                {
+                    "lockupViewModel": {
+                        "contentId": vid,
+                        "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+                        "metadata": {
+                            "lockupMetadataViewModel": {
+                                "title": {"content": title},
+                                "metadata": {
+                                    "contentMetadataViewModel": {
+                                        "metadataRows": [
+                                            {
+                                                "metadataParts": [
+                                                    {"text": {"content": views_text}, "accessibilityLabel": views_label},
+                                                    {"text": {"content": rel_label}, "accessibilityLabel": rel_label},
+                                                ]
+                                            }
+                                        ]
+                                    }
+                                },
+                            }
+                        },
+                    }
+                }
+            ]
+        }
+    }
+    return "<html><script>var ytInitialData = " + json.dumps(data, ensure_ascii=False) + ";</script></html>"
+
+
+class ZeroViewFilterTest(unittest.TestCase):
+    """조회수 0(비공개·라이브 예정·집계 전) 영상이 랭킹에 들어와 검증을 실패시키지 않아야 한다."""
+
+    def test_fetch_channel_skips_zero_view_items(self):
+        page_html = _page_html_views("ZEROPAGE0001", "페이지 제로뷰", "0 views", "No views", "5 hours ago")
+        page_html_ok = _page_html_views("OKPAGE00001", "페이지 정상", "1.2K views", "1.2K", "5 hours ago")
+        html = page_html.replace("</script></html>", "</script></html>")
+        # 두 lockup 을 가진 페이지 하나로 합친다
+        data = json.loads(html.split("var ytInitialData = ", 1)[1].split(";</script>", 1)[0])
+        more = json.loads(page_html_ok.split("var ytInitialData = ", 1)[1].split(";</script>", 1)[0])
+        data["contents"]["items"].extend(more["contents"]["items"])
+        combined = "<html><script>var ytInitialData = " + json.dumps(data, ensure_ascii=False) + ";</script></html>"
+
+        def fake_http_get(url, cache_dir=None, tries=3, timeout=30, accept_language="en-US,en;q=0.9"):
+            if "feeds/videos.xml" in url:
+                return RSS_ZERO_VIEW_SAMPLE.encode("utf-8")
+            return combined.encode("utf-8")
+
+        orig = fr.http_get
+        fr.http_get = fake_http_get
+        try:
+            res = fr.fetch_channel({"id": "UCZEROTEST0000000000000", "name": "제로뷰", "category": "테스트", "lang": "en"}, NOW, None)
+        finally:
+            fr.http_get = orig
+        self.assertTrue(res["ok"])
+        ids = [it["videoId"] for it in res["items"]]
+        self.assertIn("POSI0000001", ids)
+        self.assertIn("OKPAGE00001", ids)
+        self.assertNotIn("ZERO0000001", ids)   # RSS views="0"
+        self.assertNotIn("ZEROPAGE0001", ids)  # 채널 페이지 0 views
+        self.assertTrue(all(it["views"] > 0 for it in res["items"]))
+
+    def test_select_period_excludes_zero_views_even_in_category_fill(self):
+        items = []
+        for i in range(5):
+            it = _mk(f"R{i:010d}", 50_000 - i, 1)
+            it["category"] = "인기"
+            items.append(it)
+        # 소수 카테고리(여행) 후보: 정상 1개 + 0조회수 2개(보강 대상)
+        good = _mk("T0000000001", 1_000, 5)
+        good["category"] = "여행"
+        items.append(good)
+        for i in range(2):
+            z = _mk(f"Z{i:010d}", 0, 1)
+            z["category"] = "여행"
+            items.append(z)
+        # 0조회수 일반 영상은 상위권이어도 제외된다
+        out = fr.select_period(items, NOW, 48, top_per_type=5, min_per_category=2)
+        self.assertEqual(sum(1 for x in out if x["category"] == "여행"), 1)
+        self.assertTrue(all(x["views"] > 0 and x["viewsPerHour"] > 0 for x in out))
+        self.assertNotIn("Z0000000000", [x["videoId"] for x in out])
+        self.assertNotIn("Z0000000001", [x["videoId"] for x in out])
+        self.assertEqual(sorted(x["videoId"] for x in out), sorted([f"R{i:010d}" for i in range(5)] + ["T0000000001"]))
+
+        # 목록이 다 안 찼더라도(top_per_type 여유·카테고리 보강 없음) 0조회수는 들어가지 않는다
+        tiny = fr.select_period(
+            [it for it in items if it["videoId"] in ("R0000000000", "T0000000001", "Z0000000000")],
+            NOW, 48, top_per_type=10, min_per_category=0,
+        )
+        self.assertEqual(sorted(x["videoId"] for x in tiny), ["R0000000000", "T0000000001"])
+
+    def test_build_rankings_zero_view_global_daily_passes_validation(self):
+        # 2026-12-29 21시 실패 재현: 국외 일간 카테고리 보강 끝에 0조회수 영상이 들어가던 상황
+        g_items = []
+        for i in range(35):
+            it = _mk(f"GN{i:09d}", 10_000 - i, 1)
+            it["category"] = "뉴스"
+            g_items.append(it)
+        travel = _mk("GTRV0000001", 2_000, 5)
+        travel["category"] = "여행"
+        g_items.append(travel)
+        zero = _mk("GZERO000001", 0, 1)
+        zero["category"] = "여행"
+        g_items.append(zero)
+        d_items = []
+        for i in range(35):
+            it = _mk(f"DN{i:09d}", 10_000 - i, 1)
+            it["category"] = "뉴스"
+            d_items.append(it)
+            sh = _mk(f"DS{i:09d}", 9_000 - i, 1, is_short=True)
+            sh["category"] = "뉴스"
+            d_items.append(sh)
+        results = {
+            "domestic": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트", "items": d_items}],
+            "global": [{"channelId": "UC1234567890", "name": "테스트", "category": "테스트", "items": g_items}],
+        }
+        history = {}
+        doc = fr.build_rankings(results, NOW, top_per_type=200, history=history)
+        self.assertEqual(fr.validate_rankings(doc, min_items=30, min_per_category=fr.MIN_PER_CATEGORY), [])
+        for region in ("domestic", "global"):
+            for period in fr.PERIOD_HOURS:
+                for it in doc["regions"][region]["periods"][period]["items"]:
+                    self.assertGreater(it["views"], 0)
+                    self.assertGreater(it["viewsPerHour"], 0)
+        g_daily_ids = [x["videoId"] for x in doc["regions"]["global"]["periods"]["daily"]["items"]]
+        self.assertIn("GTRV0000001", g_daily_ids)
+        self.assertNotIn("GZERO000001", g_daily_ids)
+        # 0조회수 영상은 히스토리 기준점도 만들지 않는다
+        self.assertNotIn("GZERO000001", history)
+
+
+
 def _entry(anchor_views: int, anchor_seen_at: dt.datetime, last_vph=None, last_hours=None) -> dict:
     return {
         "anchorViews": anchor_views,
