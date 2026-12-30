@@ -204,6 +204,7 @@ python3 -m unittest collector/test_fetch_rankings.py -v
     채널십오야·뜬뜬·TEO·빠더너스·크크조이(Joy), 사피엔스 스튜디오·보다 BODA·김작가 TV·KBS/EBS 다큐, 곽튜브·원지의하루·우정잉·만개의레시피,
     동수칸TV·랄로·강지·PAKA, SPOTV·MBC Sports+·KBS N SPORTS·스포타임 등 다양한 인기 채널을 보강했습니다.
   - 결과(2026-12-21 00:49 KST 수집 기준, 국내 400개) 국내 주간 음악은 34개(8.5%), 월간 48개(12.0%), 일간 23개(5.8%)입니다.
+  - 2026-12-30 수동 카테고리 정정: **라꼰즈 | Rakkonz** (`UCgiO7Kxib0SZEG0DoeuBkdQ`) `요리` → `예능·토크`, **민와와** (`UCJt-9Ku_D1Un6brccoTzglg`) `여행` → `먹방·일상` — `collector/channels.json`과 번들·배포 `rankings.json`(국내 채널 목록 및 일간·주간·월간 영상 항목)에 함께 반영했습니다(국내 3,223곳 기준 예능·토크 327 · 먹방·일상 665 · 요리 121 · 여행 144).
 - **국외 174곳**: 기존 169곳 구성 유지 + `요리` 10곳(기존 `음식` 5곳 명칭 변경 + Binging with Babish·Maangchi·kennysong·NYT Cooking·Allrecipes 추가)
 
 ### `collector/history.json` (전체 후보 기준 관측 히스토리)
