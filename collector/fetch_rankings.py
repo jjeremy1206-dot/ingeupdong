@@ -813,6 +813,10 @@ def select_period(
                 metrics = metrics_by_id.get(it.get("videoId"))
             if metrics is None:
                 metrics = rising_metrics(it, now, None)
+            # 조회수 1~2회처럼 극저조회라 평균 속도가 0.0으로 반올림되는 영상도 랭킹에서 제외한다.
+            # (avg 항목은 viewsPerHour > 0 이어야 한다는 검증 규칙에 걸린다.)
+            if metrics[1] == "avg" and not (metrics[0] > 0):
+                continue
             in_window.append((it, metrics))
     in_window.sort(key=lambda pair: (-pair[1][0], -int(pair[0]["views"]), pair[0]["videoId"]))
 

@@ -516,6 +516,18 @@ class ZeroViewFilterTest(unittest.TestCase):
         )
         self.assertEqual(sorted(x["videoId"] for x in tiny), ["R0000000000", "T0000000001"])
 
+    def test_select_period_excludes_avg_zero_vph_rounding_item(self):
+        # 2026-12-30 15시 실패 재현: 조회수 1회·업로드 32시간 경과 영상의 avg viewsPerHour 가 0.0 으로 반올림됨
+        items = [_mk(f"R{i:010d}", 50_000 - i, 1) for i in range(5)]
+        low = _mk("LOWVIEW0001", 1, 32)
+        low["category"] = "여행"
+        low["viewsApprox"] = False
+        items.append(low)
+        out = fr.select_period(items, NOW, 48, top_per_type=200, min_per_category=2)
+        ids = [x["videoId"] for x in out]
+        self.assertNotIn("LOWVIEW0001", ids)
+        self.assertTrue(all(x["viewsPerHour"] > 0 for x in out))
+
     def test_build_rankings_zero_view_global_daily_passes_validation(self):
         # 2026-12-29 21시 실패 재현: 국외 일간 카테고리 보강 끝에 0조회수 영상이 들어가던 상황
         g_items = []
