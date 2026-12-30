@@ -18,6 +18,11 @@
 
 ## 기능 (v0.6.3)
 
+- **영상·채널 즐겨찾기(2026-12-30 구현, 기기 저장 · 회원가입 없음)**:
+  - **영상 즐겨찾기(☆/★)**: 랭킹 카드(목록·검색 결과) 썸네일 **왼쪽 위 ☆**를 누르면 즉시 저장되고 ★로 바뀝니다. 저장할 때 `videoId · 제목 · 채널명 · 채널ID · 썸네일 URL · 유튜브 URL · 쇼츠 여부 · 길이 · 조회수 · 시간당 조회수 · 업로드 시각 · 카테고리 · 저장 시각`을 스냅샷으로 남기므로 **랭킹이 갱신되어 목록에서 사라진 영상도 ★ 즐겨찾기에서 다시 보고 유튜브로 열 수 있습니다**.
+  - **채널 즐겨찾기(☆/★)**: 랭킹 카드의 **채널명 옆 ☆**를 누르면 그 영상의 채널이 저장됩니다(채널ID 우선, 없으면 채널명). ★ 즐겨찾기 > **채널** 탭에서 즐겨찾기한 채널마다 **지금 랭킹 데이터(국내/국외 × 일간/주간/월간)에 올라 있는 급상승 영상**을 시간당 조회수 순으로 모아 보여 주고(채널당 최대 10개 + "외 N개" 안내, 목록·순위 뱃지 포함), 그 영상 카드에서도 영상 ☆ 저장/해제와 유튜브 열기가 됩니다. 지금 랭킹에 영상이 없는 채널도 목록에는 그대로 남고 "지금 랭킹에 영상 없음"으로 표시됩니다.
+  - **★ 즐겨찾기 탭**: 상단 세그먼트를 `국내 | 국외 | ★ 즐겨찾기` 3단으로 늘려 ★ 즐겨찾기를 누르면 즐겨찾기 화면이 열립니다(기기 뒤로 가기·국내/국외 탭으로 랭킹 복귀). 화면 안의 `[영상 N] | [채널 M]` 서브 탭으로 전환하고, 저장 항목이 없으면 빈 상태 안내를 보여 줍니다. 영상 탭은 최근 저장 순으로 "12월 30일 저장" 뱃지와 함께 스냅샷 카드를 그리며, ★를 다시 누르면 즉시 해제됩니다.
+  - 저장: `SharedPreferences`(`ingeupdong_favorites_prefs` 의 `favorite_videos`·`favorite_channels`, JSON) — 기기에만 보관. 구현: `favorites/FavoritesModels.kt`(`FavoriteVideo`·`FavoriteChannel`·`FavoriteTab`), `favorites/FavoritesLogic.kt`(토글·`FavoritesCodec`·`risingVideosForChannel`), `favorites/FavoritesStore.kt`, `ui/FavoritesScreen.kt`(`FavoritesContent`), `ui/components/RankingCard.kt`(별표 2종·`showRank`), `ui/AppViewModel.kt`(즐겨찾기 상태·토글), `ui/InguepDongApp.kt`(`TopSegment`), `util/Formatters.kt`(`formatSavedAtKr`). 단위 테스트: `FavoritesStoreTest`(14).
 - **앱 내 통합 검색(v0.6.3)**:
   - 상단 헤더의 **돋보기 버튼**을 누르면 검색 입력창이 열립니다(기기 뒤로 가기·뒤로 화살표로 닫기, 닫으면 검색어가 비워집니다).
   - 검색어는 앞뒤 공백을 제거하고 대소문자를 무시하며, **영상 제목(`title`)**과 **채널명(`channelName`)**으로 찾습니다.

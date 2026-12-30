@@ -92,6 +92,10 @@ import com.ingeupdong.android.data.channelCount
 import com.ingeupdong.android.data.domesticCategories
 import com.ingeupdong.android.data.searchRankings
 import com.ingeupdong.android.data.selectRankings
+import com.ingeupdong.android.favorites.FavoriteTab
+import com.ingeupdong.android.favorites.channelKey
+import com.ingeupdong.android.favorites.favoriteChannelKeys
+import com.ingeupdong.android.favorites.favoriteVideoIds
 import com.ingeupdong.android.notifications.NewTopNotifier
 import com.ingeupdong.android.notifications.NotificationTarget
 import com.ingeupdong.android.ui.components.AdBanner
@@ -152,6 +156,11 @@ fun InguepDongApp(
         onCloseSearch = viewModel::closeSearch,
         onSearchQueryChange = viewModel::setSearchQuery,
         onYoutubeSearch = { query -> openExternalUrl(context, youtubeSearchUrl(query)) },
+        onSelectFavorites = viewModel::openFavorites,
+        onCloseFavorites = viewModel::closeFavorites,
+        onSelectFavoriteTab = viewModel::selectFavoriteTab,
+        onToggleVideoFavorite = viewModel::toggleVideoFavorite,
+        onToggleChannelFavorite = viewModel::toggleChannelFavorite,
         showAd = true,
     )
 }
@@ -182,10 +191,19 @@ fun InguepDongScreen(
     onCloseSearch: () -> Unit = {},
     onSearchQueryChange: (String) -> Unit = {},
     onYoutubeSearch: (String) -> Unit = {},
+    onSelectFavorites: () -> Unit = {},
+    onCloseFavorites: () -> Unit = {},
+    onSelectFavoriteTab: (FavoriteTab) -> Unit = {},
+    onToggleVideoFavorite: (RankingItem) -> Unit = {},
+    onToggleChannelFavorite: (String, String, String) -> Unit = { _, _, _ -> },
     showAd: Boolean = true,
 ) {
     // 검색 화면에서 기기 뒤로 가기를 누르면 검색을 닫고 랭킹 화면으로 돌아간다.
     BackHandler(enabled = state.searchVisible) { onCloseSearch() }
+    // 즐겨찾기 화면에서 기기 뒤로 가기를 누르면 랭킹 화면으로 돌아간다.
+    BackHandler(enabled = !state.searchVisible && state.favoritesVisible) { onCloseFavorites() }
+    val favoriteVideoIdSet = remember(state.favoriteVideos) { favoriteVideoIds(state.favoriteVideos) }
+    val favoriteChannelKeySet = remember(state.favoriteChannels) { favoriteChannelKeys(state.favoriteChannels) }
     Scaffold(
         containerColor = IngeupColors.Bg,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -211,7 +229,12 @@ fun InguepDongScreen(
                     onClose = onCloseSearch,
                 )
             } else {
-                RegionSegment(selected = state.region, onSelect = onSelectRegion)
+                TopSegment(
+                    selectedRegion = state.region,
+                    favoritesSelected = state.favoritesVisible,
+                    onSelectRegion = onSelectRegion,
+                    onSelectFavorites = onSelectFavorites,
+                )
             }
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {
@@ -221,6 +244,22 @@ fun InguepDongScreen(
                             query = state.searchQuery,
                             onItemClick = onItemClick,
                             onYoutubeSearch = onYoutubeSearch,
+                            favoriteVideoIds = favoriteVideoIdSet,
+                            favoriteChannelKeys = favoriteChannelKeySet,
+                            onToggleVideoFavorite = onToggleVideoFavorite,
+                            onToggleChannelFavorite = onToggleChannelFavorite,
+                        )
+                    }
+                    state.favoritesVisible -> {
+                        FavoritesContent(
+                            document = state.document,
+                            videos = state.favoriteVideos,
+                            channels = state.favoriteChannels,
+                            tab = state.favoriteTab,
+                            onTabSelect = onSelectFavoriteTab,
+                            onVideoClick = onItemClick,
+                            onToggleVideo = onToggleVideoFavorite,
+                            onToggleChannel = onToggleChannelFavorite,
                         )
                     }
                     state.loading && state.document == null -> {
@@ -246,6 +285,10 @@ fun InguepDongScreen(
                             onVideoType = onSelectVideoType,
                             onCategory = onSelectCategory,
                             onSortOrder = onSelectSortOrder,
+                            favoriteVideoIds = favoriteVideoIdSet,
+                            favoriteChannelKeys = favoriteChannelKeySet,
+                            onToggleVideoFavorite = onToggleVideoFavorite,
+                            onToggleChannelFavorite = onToggleChannelFavorite,
                         )
                     }
                 }
@@ -338,11 +381,19 @@ private fun HeaderBar(
     }
 }
 
+/**
+ * 상단 탭 세그먼트: 국내 | 국외 | ★ 즐겨찾기.
+ * ★ 즐겨찾기를 누르면 랭킹 필터 대신 즐겨찾기 화면([영상]/[채널])이 열리고,
+ * 국내/국외를 누르면 즐겨찾기를 닫고 해당 랭킹으로 돌아간다.
+ */
 @Composable
-private fun RegionSegment(
-    selected: Region,
-    onSelect: (Region) -> Unit,
-) {    Row(
+private fun TopSegment(
+    selectedRegion: Region,
+    favoritesSelected: Boolean,
+    onSelectRegion: (Region) -> Unit,
+    onSelectFavorites: () -> Unit,
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 3.dp)
@@ -351,24 +402,45 @@ private fun RegionSegment(
             .padding(3.dp),
     ) {
         Region.entries.forEach { region ->
-            val isSelected = region == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(if (isSelected) IngeupColors.Coral else Color.Transparent)
-                    .clickable { onSelect(region) }
-                    .padding(vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = region.label,
-                    color = if (isSelected) Color.White else IngeupColors.SubInk,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    fontSize = 14.sp,
-                )
-            }
+            val isSelected = !favoritesSelected && region == selectedRegion
+            TopSegmentCell(
+                text = region.label,
+                selected = isSelected,
+                onClick = { onSelectRegion(region) },
+                modifier = Modifier.weight(1f),
+            )
         }
+        TopSegmentCell(
+            text = "★ 즐겨찾기",
+            selected = favoritesSelected,
+            onClick = onSelectFavorites,
+            modifier = Modifier.weight(1.25f),
+        )
+    }
+}
+
+@Composable
+private fun TopSegmentCell(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) IngeupColors.Coral else Color.Transparent)
+            .clickable { onClick() }
+            .padding(vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else IngeupColors.SubInk,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 14.sp,
+            maxLines = 1,
+        )
     }
 }
 
@@ -457,6 +529,10 @@ private fun SearchContent(
     query: String,
     onItemClick: (RankingItem) -> Unit,
     onYoutubeSearch: (String) -> Unit,
+    favoriteVideoIds: Set<String>,
+    favoriteChannelKeys: Set<String>,
+    onToggleVideoFavorite: (RankingItem) -> Unit,
+    onToggleChannelFavorite: (String, String, String) -> Unit,
 ) {
     val trimmed = query.trim()
     val hits = remember(document, trimmed) { searchRankings(document, trimmed) }
@@ -494,6 +570,12 @@ private fun SearchContent(
                         onClick = onItemClick,
                         badgeLabels = hit.badgeLabels,
                         showRankChange = false,
+                        isVideoFavorite = hit.item.videoId in favoriteVideoIds,
+                        onToggleVideoFavorite = onToggleVideoFavorite,
+                        isChannelFavorite = channelKey(hit.item.channelId, hit.item.channelName) in favoriteChannelKeys,
+                        onToggleChannelFavorite = { clicked ->
+                            onToggleChannelFavorite(clicked.channelId, clicked.channelName, clicked.category)
+                        },
                     )
                 }
             }
@@ -573,6 +655,10 @@ private fun RankingList(
     onVideoType: (VideoType) -> Unit,
     onCategory: (String?) -> Unit,
     onSortOrder: (SortOrder) -> Unit,
+    favoriteVideoIds: Set<String>,
+    favoriteChannelKeys: Set<String>,
+    onToggleVideoFavorite: (RankingItem) -> Unit,
+    onToggleChannelFavorite: (String, String, String) -> Unit,
 ) {
     val items = selectRankings(
         document, state.region, state.period, state.videoType, state.category, state.sortOrder,
@@ -678,6 +764,12 @@ private fun RankingList(
                     rank = index + 1,
                     item = item,
                     onClick = onItemClick,
+                    isVideoFavorite = item.videoId in favoriteVideoIds,
+                    onToggleVideoFavorite = onToggleVideoFavorite,
+                    isChannelFavorite = channelKey(item.channelId, item.channelName) in favoriteChannelKeys,
+                    onToggleChannelFavorite = { clicked ->
+                        onToggleChannelFavorite(clicked.channelId, clicked.channelName, clicked.category)
+                    },
                 )
             }
         }

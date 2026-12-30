@@ -17,9 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -124,7 +129,7 @@ fun RankChangeBadge(item: RankingItem, modifier: Modifier = Modifier) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RankingCard(
-    rank: Int,
+    rank: Int = 0,
     item: RankingItem,
     onClick: (RankingItem) -> Unit,
     modifier: Modifier = Modifier,
@@ -132,6 +137,16 @@ fun RankingCard(
     badgeLabels: List<String> = emptyList(),
     /** 순위 변동 배지(▲▼–NEW)를 표시할지. 검색 결과에서는 false. */
     showRankChange: Boolean = true,
+    /** 순위 배지를 표시할지. false 면 그 자리에 즐겨찾기 별표 배지를 그린다(즐겨찾기 화면). */
+    showRank: Boolean = true,
+    /** 이 영상이 즐겨찾기에 저장돼 있는지(썸네일 왼쪽 위 별표 채움). */
+    isVideoFavorite: Boolean = false,
+    /** 영상 즐겨찾기 토글. null 이면 썸네일 별표를 그리지 않는다. */
+    onToggleVideoFavorite: ((RankingItem) -> Unit)? = null,
+    /** 이 영상의 채널이 즐겨찾기에 저장돼 있는지(채널명 옆 별표 채움). */
+    isChannelFavorite: Boolean = false,
+    /** 채널 즐겨찾기 토글. null 이면 채널명 옆 별표를 그리지 않는다. */
+    onToggleChannelFavorite: ((RankingItem) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val imageRequest = remember(item.thumbnailUrl) {
@@ -163,10 +178,28 @@ fun RankingCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.width(38.dp),
             ) {
-                RankBadge(rank)
-                if (showRankChange && rankChangeOf(item) != RankChange.Unknown) {
-                    Spacer(Modifier.height(2.dp))
-                    RankChangeBadge(item)
+                if (showRank) {
+                    RankBadge(rank)
+                    if (showRankChange && rankChangeOf(item) != RankChange.Unknown) {
+                        Spacer(Modifier.height(2.dp))
+                        RankChangeBadge(item)
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .width(34.dp)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(IngeupColors.CoralSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = null,
+                            tint = IngeupColors.Coral,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(7.dp))
@@ -199,6 +232,26 @@ fun RankingCard(
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                // 영상 즐겨찾기 별표: 썸네일 왼쪽 위 모서리. 누르면 카드 열기 없이 즉시 저장/해제된다.
+                if (onToggleVideoFavorite != null) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(5.dp)
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(if (isVideoFavorite) Color.White else Color(0x99000000))
+                            .clickable { onToggleVideoFavorite(item) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isVideoFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = if (isVideoFavorite) "영상 즐겨찾기 해제" else "영상 즐겨찾기",
+                            tint = if (isVideoFavorite) IngeupColors.Coral else Color.White,
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
@@ -240,13 +293,34 @@ fun RankingCard(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.channelName,
-                    color = IngeupColors.SubInk,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = item.channelName,
+                        color = IngeupColors.SubInk,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // 채널 즐겨찾기 별표: 채널명 바로 옆. 누르면 이 영상의 채널을 저장/해제한다.
+                    if (onToggleChannelFavorite != null) {
+                        Spacer(Modifier.width(2.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .clickable { onToggleChannelFavorite(item) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isChannelFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = if (isChannelFavorite) "채널 즐겨찾기 해제" else "채널 즐겨찾기",
+                                tint = if (isChannelFavorite) IngeupColors.Coral else IngeupColors.SubInk,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 // 360dp 좁은 화면에서도 영상 길이·"쇼츠" 배지가 0폭으로 세로 꺾이지 않도록
                 // 각 항목을 한 줄(softWrap=false) 토큰으로 두고, 한 줄에 다 들어가지 않으면

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ingeupdong.android.data.Period
+import com.ingeupdong.android.data.RankingItem
 import com.ingeupdong.android.data.RankingRepository
 import com.ingeupdong.android.data.RankingSearchHit
 import com.ingeupdong.android.data.RankingsDocument
@@ -14,6 +15,11 @@ import com.ingeupdong.android.data.VideoType
 import com.ingeupdong.android.data.availableCategories
 import com.ingeupdong.android.data.pickNewerDocument
 import com.ingeupdong.android.data.searchRankings
+import com.ingeupdong.android.favorites.FavoriteChannel
+import com.ingeupdong.android.favorites.FavoriteTab
+import com.ingeupdong.android.favorites.FavoriteVideo
+import com.ingeupdong.android.favorites.FavoritesStore
+import com.ingeupdong.android.favorites.channelKey
 import com.ingeupdong.android.notifications.NewTopCheckWorker
 import com.ingeupdong.android.notifications.NewTopStore
 import com.ingeupdong.android.notifications.baselineFrom
@@ -62,6 +68,14 @@ data class RankingUiState(
     val searchVisible: Boolean = false,
     /** 검색 입력값. 검색할 때 앞뒤 공백을 제거하고 대소문자를 무시한다. */
     val searchQuery: String = "",
+    /** 상단 "★ 즐겨찾기" 탭이 열려 있는지. */
+    val favoritesVisible: Boolean = false,
+    /** 즐겨찾기 화면의 서브 탭: [영상] / [채널]. */
+    val favoriteTab: FavoriteTab = FavoriteTab.VIDEOS,
+    /** 기기에 저장된 영상 즐겨찾기 스냅샷(최근 저장 순). */
+    val favoriteVideos: List<FavoriteVideo> = emptyList(),
+    /** 기기에 저장된 채널 즐겨찾기(최근 저장 순). */
+    val favoriteChannels: List<FavoriteChannel> = emptyList(),
 )
 
 /** 검색 화면을 연다(입력하던 검색어는 유지). */
@@ -87,10 +101,13 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
     private val repository = RankingRepository(application)
     private val newTopStore = NewTopStore(application)
     private val interestStore = InterestCategoryStore(application)
+    private val favoritesStore = FavoritesStore(application)
     private val _state = MutableStateFlow(
         RankingUiState(
             newTopNotificationEnabled = newTopStore.enabled,
             interestCategories = interestStore.selectedCategories.toSet(),
+            favoriteVideos = favoritesStore.loadVideos(),
+            favoriteChannels = favoritesStore.loadChannels(),
         ),
     )
     val state: StateFlow<RankingUiState> = _state.asStateFlow()
@@ -116,7 +133,11 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun selectRegion(region: Region) = _state.update {
-        it.copy(region = region, category = validCategory(it.document, region, it.period, it.videoType, it.category))
+        it.copy(
+            region = region,
+            favoritesVisible = false,
+            category = validCategory(it.document, region, it.period, it.videoType, it.category),
+        )
     }
 
     fun selectPeriod(period: Period) = _state.update {
@@ -139,14 +160,64 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
     }
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
-    /** 상단 돋보기 버튼: 검색 화면을 연다. */
-    fun openSearch() = _state.update { it.openedSearch() }
+    /** 상단 돋보기 버튼: 검색 화면을 연다(즐겨찾기 화면은 닫는다). */
+    fun openSearch() = _state.update { it.openedSearch().copy(favoritesVisible = false) }
 
     /** 검색 화면 닫기: 화면을 닫고 검색어를 비운다. */
     fun closeSearch() = _state.update { it.closedSearch() }
 
     /** 검색 입력창의 글자 변경. */
     fun setSearchQuery(query: String) = _state.update { it.withSearchQuery(query) }
+
+    /** 상단 "★ 즐겨찾기" 진입: 즐겨찾기 화면을 연다(검색은 닫는다). */
+    fun openFavorites() = _state.update {
+        it.copy(favoritesVisible = true, searchVisible = false, searchQuery = "")
+    }
+
+    /** 즐겨찾기 화면 닫기(기기 뒤로 가기·국내/국외 탭): 랭킹 화면으로 돌아간다. */
+    fun closeFavorites() = _state.update { it.copy(favoritesVisible = false) }
+
+    /** 즐겨찾기 화면의 [영상] / [채널] 서브 탭 전환. */
+    fun selectFavoriteTab(tab: FavoriteTab) = _state.update { it.copy(favoriteTab = tab) }
+
+    /**
+     * 영상 즐겨찾기 토글(기기 저장). 별표를 누르면 즉시 저장/해제되고,
+     * 저장할 때는 지금 카드의 스냅샷(제목·채널·썸네일·주소·쇼츠 여부·조회수 등)을 통째로 남겨
+     * 랭킹에서 사라져도 다시 볼 수 있게 한다.
+     */
+    fun toggleVideoFavorite(item: RankingItem) {
+        if (item.videoId.isBlank()) return
+        val wasFavorite = _state.value.favoriteVideos.any { it.videoId == item.videoId }
+        val updated = favoritesStore.toggleVideo(item)
+        _state.update {
+            it.copy(
+                favoriteVideos = updated,
+                message = if (wasFavorite) {
+                    "영상 즐겨찾기에서 해제했어요."
+                } else {
+                    "영상 즐겨찾기에 저장했어요. ★ 즐겨찾기에서 다시 볼 수 있어요."
+                },
+            )
+        }
+    }
+
+    /** 채널 즐겨찾기 토글(기기 저장). 채널 ID 가 있으면 ID 로, 없으면 채널명으로 구분한다. */
+    fun toggleChannelFavorite(channelId: String, channelName: String, category: String = "") {
+        val key = channelKey(channelId, channelName)
+        if (key.isEmpty()) return
+        val wasFavorite = _state.value.favoriteChannels.any { it.key == key }
+        val updated = favoritesStore.toggleChannel(channelId, channelName, category)
+        _state.update {
+            it.copy(
+                favoriteChannels = updated,
+                message = if (wasFavorite) {
+                    "채널 즐겨찾기에서 해제했어요."
+                } else {
+                    "채널을 즐겨찾기에 저장했어요. ★ 즐겨찾기 > 채널에서 급상승 영상을 모아 볼 수 있어요."
+                },
+            )
+        }
+    }
 
     /**
      * 새 1위 알림 토글.
@@ -254,6 +325,7 @@ class RankingViewModel(application: Application) : AndroidViewModel(application)
                 videoType = VideoType.ALL,
                 category = targetCategory,
                 sortOrder = SortOrder.RISING,
+                favoritesVisible = false,
                 notificationNotice = null,
                 interestNotice = null,
                 navNonce = it.navNonce + 1,

@@ -109,6 +109,13 @@ fun formatUpdatedShortKr(updatedAtIso: String): String {
     return formatter.format(instant) + " KST"
 }
 
+/** 즐겨찾기 저장 시각 표시: "12월 30일 저장" (KST). 0 이하면 "저장됨". */
+fun formatSavedAtKr(savedAtMillis: Long): String {
+    if (savedAtMillis <= 0L) return "저장됨"
+    val date = Instant.ofEpochMilli(savedAtMillis).atZone(KST)
+    return "${date.monthValue}월 ${date.dayOfMonth}일 저장"
+}
+
 /** 영상 길이(초) -> "3:20" 또는 "1:02:03" */
 fun formatDuration(seconds: Int?): String? {
     if (seconds == null || seconds < 0) return null
